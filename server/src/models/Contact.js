@@ -12,6 +12,6 @@ const contactSchema = new mongoose.Schema({
   adminNote: { type: String, default: '', maxlength: 4000 },
   whatsappSent: { type: Boolean, default: false },
   emailSent: { type: Boolean, default: false }
-}, { timestamps: true });
+}, { timestamps: true, strict: 'throw' });
 
 module.exports = mongoose.model('Contact', contactSchema);

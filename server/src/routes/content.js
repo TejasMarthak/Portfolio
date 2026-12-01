@@ -2,6 +2,9 @@ const express = require('express');
 const { getContent, updateSection } = require('../services/content');
 const { verifyAccess, verifyCsrf } = require('../middleware/auth');
 const { rateLimits } = require('../middleware/rateLimits');
+const { z } = require('zod');
+const { validateBody } = require('../middleware/validate');
+const contentSchema = z.unknown().refine((value) => value !== undefined);
 
 function createContentRouter(site) {
   const router = express.Router();
@@ -14,7 +17,7 @@ function createContentRouter(site) {
       return next(error);
     }
   });
-  router.patch('/:section', verifyAccess, verifyCsrf, rateLimits.adminWrite, async (req, res, next) => {
+  router.patch('/:section', verifyAccess, verifyCsrf, rateLimits.adminWrite, validateBody(contentSchema), async (req, res, next) => {
     try {
       if (!req.body || typeof req.body !== 'object') {
         return res.status(400).json({ error: 'Invalid content payload' });
@@ -25,7 +28,7 @@ function createContentRouter(site) {
       return next(error);
     }
   });
-  router.post('/:section', verifyAccess, verifyCsrf, rateLimits.adminWrite, async (req, res, next) => {
+  router.post('/:section', verifyAccess, verifyCsrf, rateLimits.adminWrite, validateBody(contentSchema), async (req, res, next) => {
     try {
       if (!req.body || typeof req.body !== 'object') {
         return res.status(400).json({ error: 'Invalid content payload' });
@@ -36,7 +39,7 @@ function createContentRouter(site) {
       return next(error);
     }
   });
-  router.put('/:section', verifyAccess, verifyCsrf, rateLimits.adminWrite, async (req, res, next) => {
+  router.put('/:section', verifyAccess, verifyCsrf, rateLimits.adminWrite, validateBody(contentSchema), async (req, res, next) => {
     try {
       const content = await updateSection(site, req.params.section, req.body);
       return res.json({ content });

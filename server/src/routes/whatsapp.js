@@ -11,6 +11,9 @@ const {
 } = require('../services/whatsapp');
 
 const router = express.Router();
+const { z } = require('zod');
+const { validateBody } = require('../middleware/validate');
+const pairingSchema = z.object({ phoneNumber: z.string().min(1).max(40) }).strict();
 
 function validatePairingNumber(req, res, next) {
   const phoneNumber = normalizeWhatsAppPhoneNumber(req.body?.phoneNumber);
@@ -40,7 +43,7 @@ router.post('/connect', verifyCsrf, rateLimits.whatsapp, async (_req, res, next)
   }
 });
 
-router.post('/pairing-code', verifyCsrf, validatePairingNumber, rateLimits.whatsapp, async (req, res, next) => {
+router.post('/pairing-code', verifyCsrf, validateBody(pairingSchema), validatePairingNumber, rateLimits.whatsapp, async (req, res, next) => {
   try {
     const whatsapp = await requestWhatsAppPairingCode(req.whatsappPhoneNumber);
     res.set('Cache-Control', 'no-store');

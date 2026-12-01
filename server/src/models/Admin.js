@@ -11,6 +11,6 @@ const adminSchema = new mongoose.Schema({
   lastLogin: { type: Date },
   loginAttempts: { type: Number, default: 0 },
   lockUntil: { type: Date, default: null }
-}, { timestamps: true });
+}, { timestamps: true, strict: 'throw' });
 
 module.exports = mongoose.model('Admin', adminSchema);

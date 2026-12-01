@@ -1,5 +1,6 @@
 require('dotenv').config();
 const mongoose = require('mongoose');
+const { validateEnv } = require('./src/config/env');
 const app = require('./src/app');
 const { startKeepAlive } = require('./src/jobs/keepAlive');
 const { startWhatsApp } = require('./src/services/whatsapp');
@@ -7,7 +8,9 @@ const { startWhatsApp } = require('./src/services/whatsapp');
 const port = Number(process.env.PORT || 4000);
 
 async function start() {
-  if (!process.env.MONGODB_URI) throw new Error('MONGODB_URI is required');
+  const env = validateEnv();
+  process.env.NODE_ENV = env.NODE_ENV;
+  mongoose.set('strictQuery', 'throw');
   await mongoose.connect(process.env.MONGODB_URI);
   await startWhatsApp();
   const server = app.listen(port, () => {

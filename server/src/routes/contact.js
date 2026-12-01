@@ -1,20 +1,28 @@
 const express = require('express');
-const { body, validationResult } = require('express-validator');
 const jwt = require('jsonwebtoken');
 const Contact = require('../models/Contact');
 const { verifyAccess, verifyCsrf } = require('../middleware/auth');
 const { rateLimits } = require('../middleware/rateLimits');
 const { sendWhatsAppMessage } = require('../services/whatsapp');
+const { z } = require('zod');
+const { validateBody } = require('../middleware/validate');
 
-const validators = [
-  body('source').isIn(['pro', 'photo']),
-  body('name').trim().isLength({ min: 1, max: 120 }).escape(),
-  body('email').trim().isEmail().isLength({ max: 254 }).normalizeEmail(),
-  body('phone').optional({ values: 'falsy' }).trim().isLength({ max: 40 }).escape(),
-  body('subject').trim().isLength({ min: 1, max: 180 }).escape(),
-  body('projectType').optional({ values: 'falsy' }).trim().isLength({ max: 100 }).escape(),
-  body('message').trim().isLength({ min: 1, max: 5000 }).escape()
-];
+const contactSchema = z.object({
+  source: z.enum(['pro', 'photo']),
+  name: z.string().trim().min(1).max(120),
+  email: z.string().trim().email().max(254),
+  phone: z.string().trim().max(40).optional().default(''),
+  subject: z.string().trim().min(1).max(180),
+  projectType: z.string().trim().max(100).optional().default(''),
+  message: z.string().trim().min(1).max(5000)
+}).strict();
+const contactStatusSchema = z.object({
+  statusToken: z.string().min(32).max(2048)
+}).strict();
+const contactUpdateSchema = z.object({
+  status: z.enum(['new', 'read', 'replied']).optional(),
+  adminNote: z.string().max(4000).optional()
+}).strict();
 
 function createContactRouter(dependencies = {}) {
   const ContactModel = dependencies.Contact || Contact;
@@ -58,7 +66,12 @@ function createContactRouter(dependencies = {}) {
       statusToken: jwt.sign({
         purpose: 'contact-email-status',
         contactId: String(contact._id)
-      }, secret, { expiresIn: '15m' }),
+      }, secret, {
+        expiresIn: '15m',
+        issuer: process.env.JWT_ISSUER || 'portfolio-admin',
+        audience: process.env.JWT_AUDIENCE || 'portfolio-admin-api',
+        algorithm: 'HS256'
+      }),
       fields: {
         source: contact.source,
         name: contact.name,
@@ -71,10 +84,8 @@ function createContactRouter(dependencies = {}) {
     };
   }
 
-  router.post('/', rateLimits.contact, validators, async (req, res, next) => {
+  router.post('/', rateLimits.contact, validateBody(contactSchema), async (req, res, next) => {
     try {
-      const errors = validationResult(req);
-      if (!errors.isEmpty()) return res.status(400).json({ error: 'Please check the submitted contact details' });
       const contact = await ContactModel.create({
         source: req.body.source,
         name: req.body.name,
@@ -99,14 +110,15 @@ function createContactRouter(dependencies = {}) {
     }
   });
 
-  router.post('/:id/email-status', body('statusToken').isString().isLength({ min: 32, max: 2048 }), async (req, res, next) => {
+  router.post('/:id/email-status', validateBody(contactStatusSchema), async (req, res, next) => {
     try {
-      const errors = validationResult(req);
-      if (!errors.isEmpty()) return res.status(400).json({ error: 'Invalid email delivery status request' });
-
       let payload;
       try {
-        payload = jwt.verify(req.body.statusToken, process.env.JWT_ACCESS_SECRET);
+        payload = jwt.verify(req.body.statusToken, process.env.JWT_ACCESS_SECRET, {
+          algorithms: ['HS256'],
+          issuer: process.env.JWT_ISSUER || 'portfolio-admin',
+          audience: process.env.JWT_AUDIENCE || 'portfolio-admin-api'
+        });
       } catch {
         return res.status(403).json({ error: 'Invalid email delivery status token' });
       }
@@ -141,7 +153,7 @@ function createContactRouter(dependencies = {}) {
       return next(error);
     }
   });
-  router.patch('/:id', verifyAccess, verifyCsrf, rateLimits.adminWrite, async (req, res, next) => {
+  router.patch('/:id', verifyAccess, verifyCsrf, rateLimits.adminWrite, validateBody(contactUpdateSchema), async (req, res, next) => {
     try {
       const update = {};
       if (['new', 'read', 'replied'].includes(req.body.status)) update.status = req.body.status;

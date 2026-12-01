@@ -8,6 +8,6 @@ const mediaSchema = new mongoose.Schema({
   size: Number,
   width: Number,
   height: Number
-}, { timestamps: { createdAt: 'uploadedAt', updatedAt: false } });
+}, { timestamps: { createdAt: 'uploadedAt', updatedAt: false }, strict: 'throw' });
 
 module.exports = mongoose.model('Media', mediaSchema);

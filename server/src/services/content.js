@@ -38,7 +38,17 @@ function sanitize(value, depth = 0) {
   if (value && typeof value === 'object') {
     return Object.fromEntries(Object.entries(value).slice(0, 200)
       .filter(([key]) => !['__proto__', 'constructor', 'prototype'].includes(key))
-      .map(([key, item]) => [key.replace(/[.$]/g, '').slice(0, 100), sanitize(item, depth + 1)]));
+      .map(([key, item]) => {
+        const safeKey = key.replace(/[.$]/g, '').slice(0, 100);
+        if (/^(?:src|url|href|.*(?:Url|URL|Src|SRC|Href|HREF))$/.test(safeKey) && typeof item === 'string') {
+          const trimmed = item.trim();
+          if (/^(?:javascript|vbscript|file|ftp):/i.test(trimmed)) return [safeKey, ''];
+          if (/^data:/i.test(trimmed) && !/^data:image\/(?:png|jpe?g|webp|gif|avif);/i.test(trimmed)) {
+            return [safeKey, ''];
+          }
+        }
+        return [safeKey, sanitize(item, depth + 1)];
+      }));
   }
   return value;
 }

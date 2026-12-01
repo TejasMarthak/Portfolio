@@ -11,6 +11,6 @@ const photoContentSchema = new mongoose.Schema({
   categories: { type: mongoose.Schema.Types.Mixed, default: { gallery: [], stories: [], reels: [], videos: [] } },
   about: { type: mongoose.Schema.Types.Mixed, default: {} },
   seo: { type: mongoose.Schema.Types.Mixed, default: {} }
-}, { timestamps: true, minimize: false });
+}, { timestamps: true, minimize: false, strict: 'throw' });
 
 module.exports = mongoose.model('PhotoContent', photoContentSchema);

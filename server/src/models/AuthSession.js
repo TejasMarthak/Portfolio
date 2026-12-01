@@ -6,6 +6,6 @@ const authSessionSchema = new mongoose.Schema({
   accessJti: { type: String, required: true, unique: true },
   refreshJti: { type: String, required: true, unique: true },
   expiresAt: { type: Date, required: true, expires: 0 }
-}, { timestamps: true });
+}, { timestamps: true, strict: 'throw' });
 
 module.exports = mongoose.model('AuthSession', authSessionSchema);

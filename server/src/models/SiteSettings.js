@@ -8,6 +8,6 @@ const siteSettingsSchema = new mongoose.Schema({
   proSite: { type: mongoose.Schema.Types.Mixed, default: { live: true } },
   photoSite: { type: mongoose.Schema.Types.Mixed, default: { live: true } },
   analytics: { type: mongoose.Schema.Types.Mixed, default: {} }
-}, { timestamps: true, minimize: false });
+}, { timestamps: true, minimize: false, strict: 'throw' });
 
 module.exports = mongoose.model('SiteSettings', siteSettingsSchema);

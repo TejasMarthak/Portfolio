@@ -174,9 +174,4 @@ function createMediaUpload({
   };
 }
 
-function virusScanPlaceholder(_req, _res, next) {
-  // TODO: run an approved ClamAV scan before production media upload.
-  return next();
-}
-
-module.exports = { createMediaUpload, uploadLimits, virusScanPlaceholder };
+module.exports = { createMediaUpload, uploadLimits };

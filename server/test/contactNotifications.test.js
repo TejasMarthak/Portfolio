@@ -101,7 +101,12 @@ test('only the signed contact email token can mark its own inquiry as delivered'
   const token = jwt.sign({
     purpose: 'contact-email-status',
     contactId: 'contact-test-id'
-  }, secret, { expiresIn: '15m' });
+  }, secret, {
+    expiresIn: '15m',
+    issuer: process.env.JWT_ISSUER || 'portfolio-admin',
+    audience: process.env.JWT_AUDIENCE || 'portfolio-admin-api',
+    algorithm: 'HS256'
+  });
   const response = await fetch(
     `http://127.0.0.1:${server.address().port}/api/contact/contact-test-id/email-status`,
     {

@@ -3,26 +3,37 @@ const Admin = require('../models/Admin');
 const AuthSession = require('../models/AuthSession');
 const TokenRevocation = require('../models/TokenRevocation');
 const { accessCookie, refreshCookie, setPairCookies, rotateRefresh } = require('../config/tokens');
+const { isAllowedAdminEmail } = require('../config/adminPolicy');
 
 async function verifyAccess(req, res, next) {
   try {
     let payload;
     try {
-      payload = jwt.verify(req.cookies[accessCookie], process.env.JWT_ACCESS_SECRET);
+      payload = jwt.verify(req.cookies[accessCookie], process.env.JWT_ACCESS_SECRET, {
+        algorithms: ['HS256'],
+        issuer: process.env.JWT_ISSUER || 'portfolio-admin',
+        audience: process.env.JWT_AUDIENCE || 'portfolio-admin-api'
+      });
     } catch (error) {
       if (!(error instanceof jwt.TokenExpiredError) || !req.cookies[refreshCookie]) throw error;
       const pair = await rotateRefresh(req.cookies[refreshCookie]);
       req.rotatedPair = pair;
       setPairCookies(res, pair, req.cookies.csrfToken);
-      payload = jwt.verify(pair.accessToken, process.env.JWT_ACCESS_SECRET);
+      payload = jwt.verify(pair.accessToken, process.env.JWT_ACCESS_SECRET, {
+        algorithms: ['HS256'],
+        issuer: process.env.JWT_ISSUER || 'portfolio-admin',
+        audience: process.env.JWT_AUDIENCE || 'portfolio-admin-api'
+      });
     }
     if (payload.type !== 'access' || !payload.sid || await TokenRevocation.exists({ jti: payload.jti }) ||
         !await AuthSession.exists({ sessionId: payload.sid, adminId: payload.sub, accessJti: payload.jti })) {
       return res.status(401).json({ error: 'Authentication required' });
     }
-    const admin = await Admin.findOne({ _id: payload.sub, email: process.env.ADMIN_EMAIL?.toLowerCase() })
+    const admin = await Admin.findOne({ _id: payload.sub })
       .select('_id email name avatar role twoFAEnabled');
-    if (!admin) return res.status(401).json({ error: 'Authentication required' });
+    if (!admin || !isAllowedAdminEmail(admin.email)) {
+      return res.status(401).json({ error: 'Authentication required' });
+    }
     req.admin = admin;
     req.tokenPayload = payload;
     return next();

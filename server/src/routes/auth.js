@@ -13,6 +13,9 @@ const Admin = require('../models/Admin');
 const Media = require('../models/Media');
 const { createOAuthState, consumeOAuthState } = require('../services/oauthState');
 const router = express.Router();
+const { z } = require('zod');
+const { validateBody } = require('../middleware/validate');
+const avatarSchema = z.object({ mediaId: z.string().min(1).max(24) }).strict();
 
 router.get('/status', (_req, res) => res.json({
   googleSignInConfigured: Boolean(
@@ -99,7 +102,7 @@ router.get('/me', verifyAccess, (req, res) => {
   return res.json({ user: req.admin, csrfToken });
 });
 
-router.patch('/me/avatar', verifyAccess, verifyCsrf, rateLimits.adminWrite, async (req, res, next) => {
+router.patch('/me/avatar', verifyAccess, verifyCsrf, rateLimits.adminWrite, validateBody(avatarSchema), async (req, res, next) => {
   const { mediaId } = req.body || {};
   if (typeof mediaId !== 'string' || !mongoose.isValidObjectId(mediaId)) {
     return res.status(400).json({ error: 'A valid uploaded profile photo is required' });

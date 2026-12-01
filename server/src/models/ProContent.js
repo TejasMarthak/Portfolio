@@ -9,6 +9,6 @@ const proContentSchema = new mongoose.Schema({
   hobby: { type: mongoose.Schema.Types.Mixed, default: {} },
   resume: { type: mongoose.Schema.Types.Mixed, default: {} },
   seo: { type: mongoose.Schema.Types.Mixed, default: {} }
-}, { timestamps: true, minimize: false });
+}, { timestamps: true, minimize: false, strict: 'throw' });
 
 module.exports = mongoose.model('ProContent', proContentSchema);

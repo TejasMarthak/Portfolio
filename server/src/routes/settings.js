@@ -4,6 +4,16 @@ const { verifyAccess, verifyCsrf } = require('../middleware/auth');
 const { rateLimits } = require('../middleware/rateLimits');
 const { sanitize } = require('../services/content');
 const router = express.Router();
+const { z } = require('zod');
+const { validateBody } = require('../middleware/validate');
+const settingsSchema = z.object({
+  social: z.unknown().optional(),
+  sections: z.unknown().optional(),
+  contact: z.unknown().optional(),
+  proSite: z.unknown().optional(),
+  photoSite: z.unknown().optional(),
+  analytics: z.unknown().optional()
+}).strict();
 
 router.get('/', async (_req, res, next) => {
   try {
@@ -17,7 +27,7 @@ router.get('/', async (_req, res, next) => {
   }
 });
 
-router.patch('/', verifyAccess, verifyCsrf, rateLimits.adminWrite, async (req, res, next) => {
+router.patch('/', verifyAccess, verifyCsrf, rateLimits.adminWrite, validateBody(settingsSchema), async (req, res, next) => {
   try {
     const permitted = ['social', 'sections', 'contact', 'proSite', 'photoSite', 'analytics'];
     const update = Object.fromEntries(Object.entries(req.body || {})

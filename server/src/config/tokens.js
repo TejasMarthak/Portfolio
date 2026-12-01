@@ -2,6 +2,7 @@ const jwt = require('jsonwebtoken');
 const crypto = require('crypto');
 const AuthSession = require('../models/AuthSession');
 const TokenRevocation = require('../models/TokenRevocation');
+const { isAllowedAdminEmail } = require('./adminPolicy');
 
 const accessCookie = 'accessToken';
 const refreshCookie = 'refreshToken';
@@ -11,6 +12,11 @@ const cookieOptions = {
   secure: process.env.NODE_ENV === 'production',
   sameSite: cookieSameSite,
   path: '/'
+};
+const jwtOptions = {
+  issuer: process.env.JWT_ISSUER || 'portfolio-admin',
+  audience: process.env.JWT_AUDIENCE || 'portfolio-admin-api',
+  algorithms: ['HS256']
 };
 const csrfCookieOptions = {
   secure: process.env.NODE_ENV === 'production',
@@ -32,13 +38,19 @@ async function issuePair(admin) {
   const sessionId = crypto.randomUUID();
   const identity = { sub: String(admin._id), email: admin.email };
   const accessToken = jwt.sign({ ...identity, jti: accessJti, sid: sessionId, type: 'access' }, process.env.JWT_ACCESS_SECRET, {
-    expiresIn: process.env.JWT_ACCESS_EXPIRES || '15m'
+    expiresIn: process.env.JWT_ACCESS_EXPIRES || '15m',
+    issuer: jwtOptions.issuer,
+    audience: jwtOptions.audience,
+    algorithm: 'HS256'
   });
   const accessExp = jwt.decode(accessToken).exp;
   const refreshToken = jwt.sign({
     ...identity, jti: refreshJti, accessJti, accessExp, sid: sessionId, type: 'refresh'
   }, process.env.JWT_REFRESH_SECRET, {
-    expiresIn: process.env.JWT_REFRESH_EXPIRES || '30d'
+    expiresIn: process.env.JWT_REFRESH_EXPIRES || '30d',
+    issuer: jwtOptions.issuer,
+    audience: jwtOptions.audience,
+    algorithm: 'HS256'
   });
   const refreshExp = jwt.decode(refreshToken).exp;
   await AuthSession.create({
@@ -78,7 +90,7 @@ async function revokeToken(jti, exp) {
 }
 
 async function rotateRefresh(token) {
-  const payload = jwt.verify(token, process.env.JWT_REFRESH_SECRET);
+  const payload = jwt.verify(token, process.env.JWT_REFRESH_SECRET, jwtOptions);
   if (payload.type !== 'refresh' || !payload.sid || await TokenRevocation.exists({ jti: payload.jti })) {
     const error = new Error('Authentication required');
     error.code = 'AUTH_INVALID';
@@ -96,8 +108,8 @@ async function rotateRefresh(token) {
     throw error;
   }
   const Admin = require('../models/Admin');
-  const admin = await Admin.findOne({ _id: payload.sub, email: process.env.ADMIN_EMAIL?.toLowerCase() });
-  if (!admin) {
+  const admin = await Admin.findOne({ _id: payload.sub });
+  if (!admin || !isAllowedAdminEmail(admin.email)) {
     const error = new Error('Authentication required');
     error.code = 'AUTH_INVALID';
     throw error;
