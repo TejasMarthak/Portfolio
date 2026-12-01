@@ -1,17 +1,29 @@
 const express = require('express');
 const ProContent = require('../models/ProContent');
 const PhotoContent = require('../models/PhotoContent');
+const SiteSettings = require('../models/SiteSettings');
+const { normalizeHttpOrigin } = require('../config/origins');
 const router = express.Router();
 
 router.get('/sitemap.xml', async (_req, res, next) => {
   try {
-    const [pro, photo] = await Promise.all([ProContent.findOne().lean(), PhotoContent.findOne().lean()]);
-    const origins = [process.env.PRO_CLIENT_URL, process.env.PHOTO_CLIENT_URL].filter(Boolean);
-    const urls = origins.map((origin, index) => {
-      const seo = index === 0 ? pro?.seo : photo?.seo;
-      return `<url><loc>${escapeXml(origin)}</loc>${seo?.updatedAt ? `<lastmod>${new Date(seo.updatedAt).toISOString()}</lastmod>` : ''}</url>`;
+    const [pro, photo, settings] = await Promise.all([
+      ProContent.findOne({ singleton: 'default' }).lean(),
+      PhotoContent.findOne({ singleton: 'default' }).lean(),
+      SiteSettings.findOne({ singleton: 'default' }).lean()
+    ]);
+    const entries = [
+      { origin: normalizeHttpOrigin(process.env.PRO_CLIENT_URL), live: settings?.proSite?.live !== false, content: pro },
+      { origin: normalizeHttpOrigin(process.env.PHOTO_CLIENT_URL), live: settings?.photoSite?.live !== false, content: photo }
+    ];
+    const urls = entries.filter(({ origin, live }) => origin && live).map(({ origin, content }) => {
+      const lastModified = content?.updatedAt
+        ? new Date(content.updatedAt).toISOString()
+        : '';
+      return `<url><loc>${escapeXml(origin)}</loc>${lastModified ? `<lastmod>${lastModified}</lastmod>` : ''}</url>`;
     }).join('');
     res.type('application/xml');
+    res.set('Cache-Control', 'public, max-age=300, stale-while-revalidate=60');
     return res.send(`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls}</urlset>`);
   } catch (error) {
     return next(error);

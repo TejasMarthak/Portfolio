@@ -25,6 +25,24 @@ const envSchema = z.object({
   PRO_CLIENT_URL: z.string().url().optional().or(z.literal('')),
   PHOTO_CLIENT_URL: z.string().url().optional().or(z.literal('')),
   ADMIN_CLIENT_URL: z.string().url().optional().or(z.literal(''))
+}).superRefine((value, ctx) => {
+  if (value.NODE_ENV !== 'production') return;
+  const required = [
+    ['REDIS_URL', value.REDIS_URL],
+    ['SERVER_URL', value.SERVER_URL],
+    ['GOOGLE_CLIENT_ID', value.GOOGLE_CLIENT_ID],
+    ['GOOGLE_CLIENT_SECRET', value.GOOGLE_CLIENT_SECRET],
+    ['GOOGLE_CALLBACK_URL', value.GOOGLE_CALLBACK_URL],
+    ['ADMIN_EMAIL', value.ADMIN_EMAIL],
+    ['PRO_CLIENT_URL', value.PRO_CLIENT_URL],
+    ['PHOTO_CLIENT_URL', value.PHOTO_CLIENT_URL],
+    ['ADMIN_CLIENT_URL', value.ADMIN_CLIENT_URL]
+  ];
+  for (const [field, fieldValue] of required) {
+    if (!String(fieldValue || '').trim()) {
+      ctx.addIssue({ code: 'custom', path: [field], message: 'Required in production' });
+    }
+  }
 });
 
 function validateEnv(env = process.env) {

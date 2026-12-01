@@ -162,3 +162,46 @@ Integration tests cover the attack surfaces but these provider/live-infrastructu
 3. Configure exact Google OAuth origins and redirect URI.
 4. Add persistent WhatsApp storage and an approved malware scanner.
 5. Deploy API before frontends, then run end-to-end login/upload/contact/logout verification.
+
+## Round 2 - Independent review
+
+### New findings
+
+| Severity | File | Finding | Result |
+|---|---|---|---|
+| Medium | `server/src/app.js`, `server/src/routes/media.js` | Configured client origins were compared or used with raw URL strings. A valid deployment origin with a trailing slash or path could fail CORS/PDF frame matching. | Fixed by normalizing all configured HTTP(S) origins to exact browser origins and rejecting credentials or non-HTTP schemes. |
+| Medium | `server/src/app.js` | `trust proxy` was always enabled, allowing a directly reachable development server to accept a spoofed `X-Forwarded-For` value and distort IP rate-limit/lockout identity. | Fixed to disable proxy trust outside production and trust one proxy hop only in production. |
+| Medium | `server/src/config/env.js` | Environment validation caught missing secrets but did not fail production startup when deploy-critical Redis, OAuth, URL, or frontend-origin settings were absent. | Fixed with production-only required-setting validation. |
+| Low | `server/src/routes/meta.js` | Sitemap output included both portfolio origins even when a CMS live switch was false, and used nested SEO timestamps instead of the content document's `updatedAt`. | Fixed to omit unpublished portfolio origins and use document timestamps. |
+| Medium | `server/server.js` | Starting the API from the repository root loaded `./.env` instead of the documented `server/.env`. | Fixed by loading `server/.env` explicitly. |
+| Low | `server/test/app.test.js`, `server/test/photoReels.test.js` | An unknown-section test only proved authentication failed, so it could pass even if unknown sections were accepted after authentication. | Fixed by adding a direct unknown-section/database-access regression test, origin/CORS coverage, and sanitizer/prototype-key coverage. |
+
+### Fixes added
+
+- Added a shared `normalizeHttpOrigin`/`normalizedOrigins` helper and applied it to CORS and PDF frame policy.
+- Disabled proxy trust in development and limited production proxy trust to one reverse-proxy hop.
+- Added production environment validation for Redis, the public server URL, Google OAuth, and all frontend origins.
+- Corrected sitemap publication state and timestamps; sitemap and robots responses now have explicit caching.
+- Corrected environment-file loading so the documented `server/.env` is used regardless of startup working directory.
+- Added Round 2 regression tests for exact CORS origins, production environment requirements, unknown content sections, prototype-pollution keys, dangerous URL schemes, and origin normalization.
+
+### Independent attack and verification results
+
+The listening local API was exercised with:
+- Unconfigured/effective-origin CORS requests and preflight requests: denied.
+- Unauthenticated `/api/auth/me`, `/api/whatsapp`, `/api/media` mutation, and media-delete calls: denied with `401` or CORS `403`.
+- XSS-like contact text: `&lt;img...&gt;` escaped by the server's existing sanitizer and rendered as text, not executable markup.
+- Prototype-pollution keys and dangerous URL schemes: rejected/removed by direct unit tests.
+- No auth bypass, IDOR, successful NoSQL/prototype-pollution mutation, upload without authentication, or secret-bearing frontend bundle was confirmed.
+- The contact endpoint accepted a valid public submission and returned the short-lived signed email-status token as designed.
+- Existing upload tests passed for MIME/magic-byte mismatch and 10 MB PDF streaming limit behavior.
+
+Post-fix verification:
+- Server tests: 37 passed.
+- Monorepo lint: passed.
+- Monorepo builds: all frontends built; existing lazy 3D/PDF chunks remain above the default Vite 500 kB warning threshold.
+- Frontend production bundles contained none of the exact server-secret variable names audited.
+
+### Round 2 status
+
+No new executable security bypass was found after the fixes. Remaining items are deployment/provider tasks rather than repository defects: live provider credentials and infrastructure are still required to validate Atlas, Redis, Google OAuth, Cloudinary, WhatsApp, real cross-site cookies, Lighthouse/axe, and CDN behavior. GitHub Action tags also remain for a future verified-SHA pinning pass, and malware scanning must be provided by an approved production media-security service.

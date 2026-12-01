@@ -33,6 +33,26 @@ test('auth status reports readiness without exposing credentials', async (contex
   assert.deepEqual(Object.keys(await response.json()), ['googleSignInConfigured']);
 });
 
+test('CORS rejects an unconfigured origin while allowing configured frontend origins', async (context) => {
+  const server = app.listen(0);
+  context.after(() => new Promise((resolve, reject) => {
+    server.close((error) => error ? reject(error) : resolve());
+  }));
+  await new Promise((resolve) => server.once('listening', resolve));
+  const origin = `http://127.0.0.1:${server.address().port}`;
+
+  const evil = await fetch(`${origin}/api/auth/status`, {
+    headers: { origin: 'https://evil.example' }
+  });
+  assert.equal(evil.status, 403);
+
+  const configured = await fetch(`${origin}/api/auth/status`, {
+    headers: { origin: 'http://127.0.0.1:5175' }
+  });
+  assert.equal(configured.status, 200);
+  assert.equal(configured.headers.get('access-control-allow-origin'), 'http://127.0.0.1:5175');
+});
+
 test('WhatsApp connection status requires an authenticated admin', async (context) => {
   const server = app.listen(0);
   context.after(() => new Promise((resolve, reject) => {

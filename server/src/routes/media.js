@@ -12,6 +12,7 @@ const { removeMediaReferences } = require('../services/mediaReferences');
 const { deleteMediaAssets } = require('../services/deleteMediaAssets');
 const ProContent = require('../models/ProContent');
 const PhotoContent = require('../models/PhotoContent');
+const { normalizedOrigins } = require('../config/origins');
 const router = express.Router();
 const folders = new Set(['pro-portfolio', 'photo-gallery', 'photo-videos', 'documents', 'admin-profile']);
 
@@ -157,20 +158,14 @@ async function inlinePdf(req, res, next) {
 }
 
 function pdfFramePolicy() {
-  const localhostOrigins = [
-    'http://localhost:5173', 'http://localhost:5174',
-    'http://127.0.0.1:5173', 'http://127.0.0.1:5174'
-  ];
-  const origins = [...new Set([
-    ...[process.env.PRO_CLIENT_URL, process.env.PHOTO_CLIENT_URL],
-    ...localhostOrigins
-  ].filter(Boolean).map((value) => {
-    try {
-      return new URL(value).origin;
-    } catch {
-      return '';
-    }
-  }).filter(Boolean))];
+  const origins = normalizedOrigins([
+    process.env.PRO_CLIENT_URL,
+    process.env.PHOTO_CLIENT_URL,
+    'http://localhost:5173',
+    'http://localhost:5174',
+    'http://127.0.0.1:5173',
+    'http://127.0.0.1:5174'
+  ]);
   return `default-src 'none'; frame-ancestors 'self' ${origins.join(' ')}`;
 }
 

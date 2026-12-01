@@ -18,6 +18,7 @@ const settingsRoutes = require('./routes/settings');
 const metaRoutes = require('./routes/meta');
 const { getLastPing } = require('./jobs/keepAlive');
 const { redis } = require('./middleware/rateLimits');
+const { normalizedOrigins } = require('./config/origins');
 
 const app = express();
 const developmentOrigins = process.env.NODE_ENV === 'production' ? [] : [
@@ -25,15 +26,15 @@ const developmentOrigins = process.env.NODE_ENV === 'production' ? [] : [
   'http://localhost:5175', 'http://127.0.0.1:5173',
   'http://127.0.0.1:5174', 'http://127.0.0.1:5175'
 ];
-const clientOrigins = [...new Set([
+const clientOrigins = normalizedOrigins([
   process.env.PRO_CLIENT_URL,
   process.env.PHOTO_CLIENT_URL,
   process.env.ADMIN_CLIENT_URL,
   ...developmentOrigins
-].filter(Boolean))];
+] );
 
 app.disable('x-powered-by');
-app.set('trust proxy', 1);
+app.set('trust proxy', process.env.NODE_ENV === 'production' ? 1 : false);
 
 app.get('/ping', (_req, res) => res.status(200).send('OK'));
 
