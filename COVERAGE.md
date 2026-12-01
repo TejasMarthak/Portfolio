@@ -124,4 +124,3 @@
 | `tsconfig.base.json` | Y |  |
 | `turbo.json` | Y |  |
 | `vercel.json` | Y |  |
-

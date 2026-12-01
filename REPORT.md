@@ -2,6 +2,8 @@
 
 ## 1. Summary
 
+Hardening commit: `ffef70b` (`max-hardening`)
+
 | Metric | Before | After |
 |---|---:|---:|
 | Risk level | High | Reduced, with deployment/action items remaining |
