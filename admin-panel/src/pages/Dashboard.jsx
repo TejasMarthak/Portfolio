@@ -10,9 +10,9 @@ const contactStatusLabels = Object.fromEntries(contactStatuses.map(({ value, lab
 export default function Dashboard() {
   const queryClient = useQueryClient();
   const contacts = useQuery({ queryKey: ['contacts', 'dashboard'], queryFn: () => api.get('/api/contact?page=1'), staleTime: 60000 });
-  const settings = useQuery({ queryKey: ['settings'], queryFn: () => api.get('/api/settings'), staleTime: 60000 });
-  const pro = useQuery({ queryKey: ['pro'], queryFn: () => api.get('/api/pro/content'), staleTime: 300000 });
-  const photo = useQuery({ queryKey: ['photo'], queryFn: () => api.get('/api/photo/content'), staleTime: 300000 });
+  const settings = useQuery({ queryKey: ['settings'], queryFn: () => api.get('/api/settings', { params: { cms: '1' } }), staleTime: 0 });
+  const pro = useQuery({ queryKey: ['pro'], queryFn: () => api.get('/api/pro/content', { params: { cms: '1' } }), staleTime: 0 });
+  const photo = useQuery({ queryKey: ['photo'], queryFn: () => api.get('/api/photo/content', { params: { cms: '1' } }), staleTime: 0 });
   const unread = contacts.data?.data?.items?.filter((item) => item.status === 'new').length || 0;
   const config = settings.data?.data?.settings || {};
   const proUrl = import.meta.env.VITE_PRO_URL || 'http://localhost:5173';
@@ -21,8 +21,8 @@ export default function Dashboard() {
   const photoCount = photo.data?.data?.content?.gallery?.length || 0;
   const updateSettings = useMutation({
     mutationFn: (values) => api.patch('/api/settings', values),
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ['settings'] });
+    onSuccess: (response) => {
+      queryClient.setQueryData(['settings'], response);
       toast.success('Site availability updated.');
     },
     onError: () => toast.error('Availability could not be updated.')

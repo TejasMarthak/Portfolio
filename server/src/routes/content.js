@@ -14,10 +14,12 @@ function createContentRouter(site, dependencies = {}) {
   const requireAccess = dependencies.verifyAccess || verifyAccess;
   const requireCsrf = dependencies.verifyCsrf || verifyCsrf;
   const adminWrite = dependencies.adminWrite || rateLimits.adminWrite;
-  router.get('/content', async (_req, res, next) => {
+  router.get('/content', async (req, res, next) => {
     try {
       const content = await readContent(site);
-      res.set('Cache-Control', 'public, max-age=300, stale-while-revalidate=60');
+      res.set('Cache-Control', req.query.cms === '1'
+        ? 'private, no-store'
+        : 'public, max-age=300, stale-while-revalidate=60');
       return res.json({ content });
     } catch (error) {
       return next(error);

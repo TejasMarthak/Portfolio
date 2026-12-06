@@ -133,6 +133,7 @@ function createContactRouter(dependencies = {}) {
         ContactModel.find(filter).sort({ createdAt: -1 }).skip((page - 1) * limit).limit(limit).lean(),
         ContactModel.countDocuments(filter)
       ]);
+      res.set('Cache-Control', 'private, no-store');
       const contacts = items.map((item) => ({
         ...item,
         whatsappPhoneValid: Boolean(normalizeWhatsAppPhoneNumber(item.phone))

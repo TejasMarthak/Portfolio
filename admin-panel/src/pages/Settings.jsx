@@ -108,7 +108,7 @@ function TextField({ label, value, onChange, type = 'text', multiline = false, p
 
 export default function Settings() {
   const queryClient = useQueryClient();
-  const query = useQuery({ queryKey: ['settings'], queryFn: () => api.get('/api/settings') });
+  const query = useQuery({ queryKey: ['settings'], queryFn: () => api.get('/api/settings', { params: { cms: '1' } }) });
   const [draft, setDraft] = useState(defaults);
   const [confirmAction, setConfirmAction] = useState(null);
   const settings = query.data?.data?.settings;
@@ -120,8 +120,8 @@ export default function Settings() {
   const isDirty = Boolean(settings) && JSON.stringify(draft) !== JSON.stringify(settingsDraft(settings));
   const save = useMutation({
     mutationFn: (value) => api.patch('/api/settings', value),
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ['settings'] });
+    onSuccess: (response) => {
+      queryClient.setQueryData(['settings'], response);
       toast.success('Settings saved.');
     },
     onError: (error) => toast.error(error.response?.data?.error || 'Settings could not be saved.')

@@ -206,6 +206,7 @@ router.get('/', verifyAccess, async (req, res, next) => {
       Media.find(filter).sort({ uploadedAt: -1 }).skip((page - 1) * 40).limit(40).lean(),
       Media.countDocuments(filter)
     ]);
+    res.set('Cache-Control', 'private, no-store');
     return res.json({ items, page, total });
   } catch (error) {
     return next(error);

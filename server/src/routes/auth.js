@@ -99,6 +99,7 @@ router.post('/session/invalidate', verifyAccess, verifyCsrf, async (req, res, ne
 });
 router.get('/me', verifyAccess, (req, res) => {
   const csrfToken = req.cookies.csrfToken || setCsrfCookie(res);
+  res.set('Cache-Control', 'private, no-store');
   return res.json({ user: req.admin, csrfToken });
 });
 

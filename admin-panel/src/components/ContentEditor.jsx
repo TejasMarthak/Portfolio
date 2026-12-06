@@ -376,8 +376,8 @@ export default function ContentEditor({ site, section, title }) {
   const queryClient = useQueryClient();
   const { data, isPending, isError } = useQuery({
     queryKey: [site],
-    queryFn: () => api.get(`/api/${site}/content`),
-    staleTime: 300000
+    queryFn: () => api.get(`/api/${site}/content`, { params: { cms: '1' } }),
+    staleTime: 0
   });
   const currentValue = data?.data?.content?.[section];
   const categoryOptions = site === 'photo' ? data?.data?.content?.categories?.[section] || [] : [];
@@ -403,18 +403,18 @@ export default function ContentEditor({ site, section, title }) {
   const isDirty = !sectionExists || JSON.stringify(draft) !== JSON.stringify(mergeDefaults(sectionDefaults[site][section], currentValue));
   const save = useMutation({
     mutationFn: (body) => api.patch(`/api/${site}/${section}`, body),
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: [site] });
+    onSuccess: (response) => {
+      queryClient.setQueryData([site], response);
       toast.success(`${title} saved.`);
     },
     onError: (error) => toast.error(error.response?.data?.error || 'Changes could not be saved.')
   });
   const remove = useMutation({
     mutationFn: () => api.delete(`/api/${site}/${section}`, { data: { confirmation: 'DELETE ALL' } }),
-    onSuccess: async () => {
+    onSuccess: (response) => {
       setConfirmDeleteAll(false);
       setDraft(sectionDefaults[site][section]);
-      await queryClient.invalidateQueries({ queryKey: [site] });
+      queryClient.setQueryData([site], response);
       toast.success(`${title} content deleted.`);
     },
     onError: (error) => toast.error(error.response?.data?.error || 'Section content could not be deleted.')

@@ -15,12 +15,14 @@ const settingsSchema = z.object({
   analytics: z.unknown().optional()
 }).strict();
 
-router.get('/', async (_req, res, next) => {
+router.get('/', async (req, res, next) => {
   try {
     const settings = await SiteSettings.findOneAndUpdate({ singleton: 'default' }, { $setOnInsert: {} }, {
       upsert: true, new: true, setDefaultsOnInsert: true
     });
-    res.set('Cache-Control', 'public, max-age=300, stale-while-revalidate=60');
+    res.set('Cache-Control', req.query.cms === '1'
+      ? 'private, no-store'
+      : 'public, max-age=300, stale-while-revalidate=60');
     return res.json({ settings });
   } catch (error) {
     return next(error);
