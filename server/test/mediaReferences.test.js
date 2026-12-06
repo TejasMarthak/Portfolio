@@ -40,6 +40,35 @@ test('removes gallery entries that contain no content other than the deleted ass
   ]);
 });
 
+test('removes media-backed gallery and video entries but keeps optional media fields on content', () => {
+  const content = {
+    gallery: [
+      { id: 'one', src: media.url, publicId: media.publicId, title: 'Remove with image' },
+      { id: 'two', src: 'https://res.cloudinary.com/demo/image/upload/another.jpg', title: 'Keep' }
+    ],
+    reels: [
+      { id: 'three', videoURL: 'https://res.cloudinary.com/demo/video/upload/reel-1.mp4', title: 'Remove with video' },
+      { id: 'four', videoURL: 'https://res.cloudinary.com/demo/video/upload/reel-2.mp4', title: 'Keep' }
+    ],
+    project: { title: 'Keep project', imageURL: media.url, imagePublicId: media.publicId }
+  };
+  const afterImageDelete = removeMediaReferences(content, media);
+  const afterVideoDelete = removeMediaReferences(afterImageDelete.value, {
+    publicId: 'photo-videos/reel-1',
+    url: 'https://res.cloudinary.com/demo/video/upload/reel-1.mp4'
+  });
+
+  assert.deepEqual(afterVideoDelete.value.gallery, [
+    { id: 'two', src: 'https://res.cloudinary.com/demo/image/upload/another.jpg', title: 'Keep' }
+  ]);
+  assert.deepEqual(afterVideoDelete.value.reels, [
+    { id: 'four', videoURL: 'https://res.cloudinary.com/demo/video/upload/reel-2.mp4', title: 'Keep' }
+  ]);
+  assert.equal(afterVideoDelete.value.project.title, 'Keep project');
+  assert.equal(afterVideoDelete.value.project.imageURL, '');
+  assert.equal(afterVideoDelete.value.project.imagePublicId, '');
+});
+
 test('enforces the requested streaming upload size ceilings', () => {
   assert.equal(uploadLimits.image, 200 * 1024 * 1024);
   assert.equal(uploadLimits.video, 10 * 1024 * 1024 * 1024);

@@ -29,7 +29,8 @@ export default function MediaLibrary() {
         queryClient.invalidateQueries({ queryKey: ['media'] }),
         queryClient.invalidateQueries({ queryKey: ['media-count-all'] }),
         queryClient.invalidateQueries({ queryKey: ['pro'] }),
-        queryClient.invalidateQueries({ queryKey: ['photo'] })
+        queryClient.invalidateQueries({ queryKey: ['photo'] }),
+        queryClient.invalidateQueries({ queryKey: ['auth-me'] })
       ]);
       toast.success('Media and all portfolio references deleted.');
     },
@@ -43,7 +44,8 @@ export default function MediaLibrary() {
         queryClient.invalidateQueries({ queryKey: ['media'] }),
         queryClient.invalidateQueries({ queryKey: ['media-count-all'] }),
         queryClient.invalidateQueries({ queryKey: ['pro'] }),
-        queryClient.invalidateQueries({ queryKey: ['photo'] })
+        queryClient.invalidateQueries({ queryKey: ['photo'] }),
+        queryClient.invalidateQueries({ queryKey: ['auth-me'] })
       ]);
       if (data.failed) {
         toast.error(`Deleted ${data.deleted} of ${data.total} media items. ${data.failed} could not be deleted; retry after resolving the storage issue.`);

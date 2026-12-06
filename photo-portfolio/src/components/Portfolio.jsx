@@ -45,12 +45,9 @@ function VideoGrid({ videos, label, itemLabel }) {
     <div className="video-carousel" role="region" aria-label={`${label}, scroll horizontally for more`} tabIndex={0}>
       {pages.map((page, index) => (
         <div className="video-grid-page" key={index}>
-          {Array.from({ length: pageSize }, (_value, slot) => {
-            const video = page[slot];
-            return video
-              ? <VideoCard key={video.id || video.publicId || `${index}-${slot}`} video={video} items={mediaItems} label={itemLabel} />
-              : <div key={`empty-${slot}`} className="video-card video-card-empty" aria-hidden="true" />;
-          })}
+          {page.map((video, slot) => (
+            <VideoCard key={video.id || video.publicId || `${index}-${slot}`} video={video} items={mediaItems} label={itemLabel} />
+          ))}
         </div>
       ))}
     </div>
@@ -152,8 +149,8 @@ export default function Portfolio({ content, settings, canUse3D, reducedMotion }
     (['localhost', '127.0.0.1'].includes(window.location.hostname) ? 'http://localhost:5173' : '');
   const gallery = (content.gallery || []).filter((item) => item.src);
   const stories = (content.stories || []).filter(hasRenderableContent);
-  const reels = (content.reels || []).filter(hasRenderableContent);
-  const videos = (content.videos || []).filter(hasRenderableContent);
+  const reels = (content.reels || []).filter((reel) => reel.videoURL);
+  const videos = (content.videos || []).filter((video) => video.videoURL);
   const clients = (content.clients || []).filter((client) => client.name || client.logoURL);
   const storyMediaItems = stories
     .filter((story) => story.image)
@@ -245,7 +242,7 @@ export default function Portfolio({ content, settings, canUse3D, reducedMotion }
         {storiesVisible && <PinnedPhotoSection id="stories" ariaLabel={content.storiesTitle || 'Stories'}>
           <div className="photo-section-heading"><span className="photo-kicker">{content.storiesEyebrow || 'Behind the frame'}</span><h2>{content.storiesTitle || 'Stories in light'}</h2></div>
           <div className="stories-list">{stories.map((story, index) => (
-            <article className="story-row" key={`${story.title}-${index}`}>
+            <article className={`story-row${story.image ? '' : ' story-row-no-image'}`} key={`${story.title}-${index}`}>
               {story.image && <MediaTrigger className="story-media-trigger" src={story.image} title={story.title || 'Story photograph'} items={storyMediaItems}><img src={cloudinaryUrl(story.image, 900)} alt={story.title || ''} loading="lazy" /></MediaTrigger>}
               <div><span className="photo-kicker">{story.category || ''}</span><h3>{story.title || ''}</h3><p>{story.story || ''}</p></div>
             </article>

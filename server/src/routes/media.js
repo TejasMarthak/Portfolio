@@ -3,15 +3,12 @@ const { Readable } = require('node:stream');
 const { pipeline } = require('node:stream/promises');
 const cloudinary = require('cloudinary').v2;
 const Media = require('../models/Media');
-const Admin = require('../models/Admin');
 const { verifyAccess, verifyCsrf } = require('../middleware/auth');
 const { rateLimits } = require('../middleware/rateLimits');
 const { createMediaUpload } = require('../middleware/upload');
 const { deleteFromCloudinary } = require('../services/cloudinary');
-const { removeMediaReferences } = require('../services/mediaReferences');
+const { clearStoredMediaReferences } = require('../services/clearStoredMediaReferences');
 const { deleteMediaAssets } = require('../services/deleteMediaAssets');
-const ProContent = require('../models/ProContent');
-const PhotoContent = require('../models/PhotoContent');
 const { normalizedOrigins } = require('../config/origins');
 const { validateBody } = require('../middleware/validate');
 const { z } = require('zod');
@@ -194,36 +191,6 @@ async function saveUpload(req, res, next) {
   }
 }
 
-async function clearPortfolioReferences(mediaItems) {
-  if (!mediaItems.length) return;
-  const contents = await Promise.all([
-    ProContent.findOne({ singleton: 'default' }),
-    PhotoContent.findOne({ singleton: 'default' })
-  ]);
-  await Promise.all(contents.map(async (content) => {
-    if (!content) return;
-    const values = content.toObject();
-    const changedKeys = new Set();
-    for (const media of mediaItems) {
-      for (const [key, value] of Object.entries(values)) {
-        if (['_id', '__v', 'singleton', 'createdAt', 'updatedAt'].includes(key)) continue;
-        const result = removeMediaReferences(value, media);
-        if (result.changed) {
-          values[key] = result.value;
-          changedKeys.add(key);
-        }
-      }
-    }
-    if (!changedKeys.size) return;
-    for (const key of changedKeys) content.set(key, values[key]);
-    await content.save();
-  }));
-  await Admin.updateMany(
-    { avatar: { $in: mediaItems.map((media) => media.url) } },
-    { $set: { avatar: '' } }
-  );
-}
-
 const secureUpload = [verifyAccess, verifyCsrf, rateLimits.upload];
 router.post('/upload', ...secureUpload, createMediaUpload(), saveUpload);
 router.post('/upload/video', ...secureUpload, createMediaUpload({ allowVideos: true }), saveUpload);
@@ -260,7 +227,7 @@ router.delete('/', verifyAccess, verifyCsrf, rateLimits.adminWrite, validateBody
       return res.json({ deleted: 0, failed: 0, total: 0 });
     }
 
-    await clearPortfolioReferences(deleted);
+    await clearStoredMediaReferences(deleted);
     await Media.deleteMany({ _id: { $in: deleted.map((media) => media._id) } });
     return res.status(failed.length ? 207 : 200).json({
       deleted: deleted.length,
@@ -282,7 +249,7 @@ router.delete('/:id', verifyAccess, verifyCsrf, rateLimits.adminWrite, async (re
       error.status = 502;
       throw error;
     }
-    await clearPortfolioReferences([media]);
+    await clearStoredMediaReferences([media]);
     await media.deleteOne();
     return res.status(204).end();
   } catch (error) {

@@ -120,7 +120,7 @@ h1 { margin-bottom: 20px; max-width: 950px; font-size: clamp(68px, 11vw, 150px);
 .project-copy .tag-list { margin-top: 12px; }
 .project-links { display: flex; gap: 19px; margin-top: 20px; }
 .project-links a, .project-links .media-trigger { display: inline-flex; width: auto; align-items: center; gap: 6px; color: var(--mint); font-size: 11px; }
-.hobby-layout { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.hobby-layout { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 12px; }
 .hobby-layout figure { margin: 0; }
 .hobby-layout img { display: block; width: 100%; aspect-ratio: 4 / 5; object-fit: cover; border-radius: 13px; }
 .hobby-layout figcaption { display: inline-flex; margin-top: 9px; padding: 7px 10px; border: 1px solid #ffffff1a; border-radius: 999px; color: #c4c1d0; background: #0b0d177a; font-size: 11px; backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }

@@ -29,6 +29,11 @@ function removeMediaReferences(value, media) {
     let changed = false;
     const next = [];
     for (const item of value) {
+      if (item && typeof item === 'object' &&
+          ['src', 'videoURL'].some((key) => matchesMediaReference(item[key], media))) {
+        changed = true;
+        continue;
+      }
       const result = removeMediaReferences(item, media);
       changed ||= result.changed;
       if (result.changed && !hasMeaningfulContent(result.value)) continue;
