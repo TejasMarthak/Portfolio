@@ -6,6 +6,7 @@ import { api } from '../api';
 import DropUpload from './DropUpload';
 import ConfirmDialog from './ConfirmDialog';
 import DeleteAllDialog from './DeleteAllDialog';
+import useAutoSave from '../hooks/useAutoSave';
 import { cloudinaryBackgroundRemovalUrl } from '../../../shared/cloudinaryBackgroundRemoval.js';
 
 const sectionDefaults = {
@@ -223,7 +224,7 @@ function ObjectFields({
             {fieldValue && (
             <button type="button" className="button button-muted media-clear-button" onClick={() => setPendingRemove({
               title: `Remove ${label}?`,
-              message: 'This removes the media from this field after you save the section. To delete the uploaded file and all its references from both portfolios, delete it from the media library.',
+              message: 'This removes the media from this field and saves the section automatically. To delete the uploaded file and all its references from both portfolios, delete it from the media library.',
               action: () => {
                 onChange(fieldPath, '');
                 const idField = mediaIdField(key);
@@ -362,7 +363,7 @@ function ArrayField({
       </section>
       {pendingRemove !== null && <ConfirmDialog
         title={`Remove ${itemTitle}?`}
-        message="This permanently removes the item from the saved portfolio after you confirm and save the section."
+        message="This permanently removes the item from the saved portfolio after you confirm. The section saves automatically."
         onCancel={() => setPendingRemove(null)}
         onConfirm={() => {
           onChange(path, value.filter((_entry, itemIndex) => itemIndex !== pendingRemove));
@@ -387,6 +388,7 @@ export default function ContentEditor({ site, section, title }) {
       .map((skill) => [skill.name, { value: skill.name, label: group.category ? `${group.category} · ${skill.name}` : skill.name }]))).values()]
     : [];
   const [draft, setDraft] = useState(sectionDefaults[site][section]);
+  const draftRef = useRef(draft);
   const projectCategoryOptions = site === 'pro'
     ? [...new Set((data?.data?.content?.projects || []).map((project) => project.category).filter(Boolean))]
     : [];
@@ -397,23 +399,35 @@ export default function ContentEditor({ site, section, title }) {
   const sectionExists = hasSectionContent(currentValue);
 
   useEffect(() => {
-    if (currentValue !== undefined) setDraft(mergeDefaults(sectionDefaults[site][section], currentValue));
-  }, [currentValue, section, site]);
+    if (isPending || isError) return;
+    const initialDraft = mergeDefaults(sectionDefaults[site][section], currentValue);
+    draftRef.current = initialDraft;
+    setDraft(initialDraft);
+  }, [isPending, isError, section, site]);
 
-  const isDirty = !sectionExists || JSON.stringify(draft) !== JSON.stringify(mergeDefaults(sectionDefaults[site][section], currentValue));
+  const isDirty = JSON.stringify(draft) !== JSON.stringify(mergeDefaults(sectionDefaults[site][section], currentValue));
   const save = useMutation({
     mutationFn: (body) => api.patch(`/api/${site}/${section}`, body),
-    onSuccess: (response) => {
+    onSuccess: (response, body) => {
       queryClient.setQueryData([site], response);
-      toast.success(`${title} saved.`);
+      if (JSON.stringify(draftRef.current) === JSON.stringify(body)) {
+        draftRef.current = mergeDefaults(sectionDefaults[site][section], response.data.content[section]);
+        setDraft(draftRef.current);
+      }
     },
     onError: (error) => toast.error(error.response?.data?.error || 'Changes could not be saved.')
+  });
+  const flushAutoSave = useAutoSave({
+    value: draft,
+    isDirty,
+    save: save.mutateAsync
   });
   const remove = useMutation({
     mutationFn: () => api.delete(`/api/${site}/${section}`, { data: { confirmation: 'DELETE ALL' } }),
     onSuccess: (response) => {
       setConfirmDeleteAll(false);
-      setDraft(sectionDefaults[site][section]);
+      draftRef.current = sectionDefaults[site][section];
+      setDraft(draftRef.current);
       queryClient.setQueryData([site], response);
       toast.success(`${title} content deleted.`);
     },
@@ -421,14 +435,17 @@ export default function ContentEditor({ site, section, title }) {
   });
 
   function updatePath(path, value) {
-    setDraft((current) => {
-      if (!path.length) return value;
-      const next = structuredClone(current);
-      let target = next;
-      for (const segment of path.slice(0, -1)) target = target[segment];
-      target[path[path.length - 1]] = value;
-      return next;
-    });
+    if (!path.length) {
+      draftRef.current = value;
+      setDraft(value);
+      return;
+    }
+    const next = structuredClone(draftRef.current);
+    let target = next;
+    for (const segment of path.slice(0, -1)) target = target[segment];
+    target[path[path.length - 1]] = value;
+    draftRef.current = next;
+    setDraft(next);
   }
 
   function applyUpload(path, key, media) {
@@ -443,30 +460,35 @@ export default function ContentEditor({ site, section, title }) {
 
   return (
     <div className="editor-page">
-      <div className="page-heading"><div><p className="eyebrow">{site === 'pro' ? 'Developer portfolio' : 'Photography portfolio'}</p><h1>{title}</h1></div><span className="save-state">{isDirty ? 'Unsaved changes' : 'All changes saved'}</span></div>
+      <div className="page-heading"><div><p className="eyebrow">{site === 'pro' ? 'Developer portfolio' : 'Photography portfolio'}</p><h1>{title}</h1></div><span className="save-state">{save.isPending ? 'Saving changes…' : isDirty ? 'Changes save automatically' : 'All changes saved'}</span></div>
       <section className="panel editor-panel">
         <div className="panel-title">
           <div><h2>{sectionLabels[section] || 'Section content'}</h2><p>{site === 'pro' && section === 'resume'
             ? 'Upload your PDF here. The hero resume button opens it in the public portfolio viewer.'
             : sectionExists
-              ? 'Read and edit this section. Add or remove repeatable items, then save your changes.'
-              : 'This section has no content yet. Create it by adding content and saving.'}</p></div>
+              ? 'Read and edit this section. Changes save automatically as you edit.'
+              : 'This section has no content yet. Add content and it will save automatically.'}</p></div>
           <button type="button" className="button button-danger" onClick={() => setConfirmDeleteAll(true)} disabled={save.isPending || remove.isPending}><Trash2 size={14} />Delete all</button>
         </div>
-        <form onSubmit={(event) => { event.preventDefault(); save.mutate(draft); }}>
+        <form onSubmit={(event) => { event.preventDefault(); void flushAutoSave(); }} onBlurCapture={(event) => {
+          if (!event.currentTarget.contains(event.relatedTarget)) void flushAutoSave();
+        }}>
           {Array.isArray(draft) ? (
             <ArrayField value={draft} path={[]} fieldKey={section} site={site} section={section} onChange={updatePath} onUpload={applyUpload} categoryOptions={categoryOptions} skillOptions={skillOptions} projectCategoryOptions={projectCategoryOptions} skillGroupCategoryOptions={skillGroupCategoryOptions} />
           ) : (
             <ObjectFields value={draft} path={[]} site={site} section={section} onChange={updatePath} onUpload={applyUpload} categoryOptions={categoryOptions} skillOptions={skillOptions} projectCategoryOptions={projectCategoryOptions} skillGroupCategoryOptions={skillGroupCategoryOptions} />
           )}
-          <div className="editor-actions"><button type="submit" className="button button-primary" disabled={save.isPending || remove.isPending || !isDirty}><Save size={16} />{save.isPending ? 'Saving…' : sectionExists ? 'Save changes' : 'Create section'}</button><span>Changes publish when saved.</span></div>
+          <div className="editor-actions"><button type="submit" className="button button-primary" disabled={save.isPending || remove.isPending || !isDirty}><Save size={16} />{save.isPending ? 'Saving…' : sectionExists ? 'Save now' : 'Create section'}</button><span>Changes save automatically.</span></div>
         </form>
       </section>
       {confirmDeleteAll && <DeleteAllDialog
         title={`Permanently delete all ${title} content?`}
         message="This removes the saved content for this section from the API and live portfolio, discards unsaved edits, and leaves uploaded files in the media library. This cannot be undone."
         onCancel={() => setConfirmDeleteAll(false)}
-        onConfirm={() => remove.mutate()}
+        onConfirm={async () => {
+          await flushAutoSave();
+          remove.mutate();
+        }}
         busy={remove.isPending}
       />}
     </div>

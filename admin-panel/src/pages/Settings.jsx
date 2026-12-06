@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Plus, Save, Trash2 } from 'lucide-react';
 import toast from 'react-hot-toast';
@@ -6,6 +6,7 @@ import { api } from '../api';
 import WhatsAppConnection from '../components/WhatsAppConnection';
 import EmailDeliveryTest from '../components/EmailDeliveryTest';
 import ConfirmDialog from '../components/ConfirmDialog';
+import useAutoSave from '../hooks/useAutoSave';
 import whatsappMessageTemplate from '../../../shared/whatsappMessageTemplate.json';
 
 const sectionOptions = {
@@ -109,12 +110,19 @@ function TextField({ label, value, onChange, type = 'text', multiline = false, p
 export default function Settings() {
   const queryClient = useQueryClient();
   const query = useQuery({ queryKey: ['settings'], queryFn: () => api.get('/api/settings', { params: { cms: '1' } }) });
-  const [draft, setDraft] = useState(defaults);
+  const [draft, setDraftState] = useState(defaults);
+  const draftRef = useRef(draft);
   const [confirmAction, setConfirmAction] = useState(null);
   const settings = query.data?.data?.settings;
 
+  function setDraft(nextValue) {
+    const next = typeof nextValue === 'function' ? nextValue(draftRef.current) : nextValue;
+    draftRef.current = next;
+    setDraftState(next);
+  }
+
   useEffect(() => {
-    if (settings) setDraft(settingsDraft(settings));
+    if (settings && draftRef.current === defaults) setDraft(settingsDraft(settings));
   }, [settings]);
 
   const isDirty = Boolean(settings) && JSON.stringify(draft) !== JSON.stringify(settingsDraft(settings));
@@ -122,10 +130,28 @@ export default function Settings() {
     mutationFn: (value) => api.patch('/api/settings', value),
     onSuccess: (response) => {
       queryClient.setQueryData(['settings'], response);
-      toast.success('Settings saved.');
     },
     onError: (error) => toast.error(error.response?.data?.error || 'Settings could not be saved.')
   });
+  async function saveDraft(value) {
+    const social = {};
+    for (const [name, profile] of Object.entries(value.social)) {
+      const url = normalizeProfileUrl(name, profile.url || '');
+      if (profile.url && !url) {
+        const message = `Enter a valid URL or a supported ${name} handle.`;
+        toast.error(message);
+        throw new Error(message);
+      }
+      social[name] = { ...profile, url };
+    }
+
+    const response = await save.mutateAsync({ ...value, social });
+    if (JSON.stringify(draftRef.current) === JSON.stringify(value)) {
+      setDraft(settingsDraft(response.data.settings));
+    }
+    return response;
+  }
+  const flushAutoSave = useAutoSave({ value: draft, isDirty, save: saveDraft });
 
   function update(group, key, value) {
     setDraft((current) => ({ ...current, [group]: { ...current[group], [key]: value } }));
@@ -153,26 +179,19 @@ export default function Settings() {
 
   function submit(event) {
     event.preventDefault();
-    const social = {};
-    for (const [name, profile] of Object.entries(draft.social)) {
-      const url = normalizeProfileUrl(name, profile.url || '');
-      if (profile.url && !url) {
-        toast.error(`Enter a valid URL or a supported ${name} handle.`);
-        return;
-      }
-      social[name] = { ...profile, url };
-    }
-    save.mutate({ ...draft, social });
+    void flushAutoSave();
   }
 
   return (
     <div className="settings-page">
-      <div className="page-heading"><div><p className="eyebrow">General</p><h1>Site settings</h1></div><span className="save-state">{isDirty ? 'Unsaved changes' : 'All changes saved'}</span></div>
+      <div className="page-heading"><div><p className="eyebrow">General</p><h1>Site settings</h1></div><span className="save-state">{save.isPending ? 'Saving changes…' : isDirty ? 'Changes save automatically' : 'All changes saved'}</span></div>
       <div className="settings-callout"><strong>Site-wide details</strong><span>Add social profile links, contact information, cross-links, and availability here. Private keys belong in the API environment, never in the CMS.</span></div>
       <WhatsAppConnection />
       <EmailDeliveryTest />
       {query.isPending ? <div className="page-loading">Loading settings…</div> : query.isError ? <p className="page-error">Settings could not be loaded.</p> : (
-        <form onSubmit={submit} className="settings-form">
+        <form onSubmit={submit} className="settings-form" onBlurCapture={(event) => {
+          if (!event.currentTarget.contains(event.relatedTarget)) void flushAutoSave();
+        }}>
           <section className="panel editor-panel settings-section">
             <div className="panel-title"><div><h2>Social profiles</h2><p>These links appear in the footer of both portfolios.</p></div></div>
             <div className="settings-fields">
@@ -193,7 +212,7 @@ export default function Settings() {
                   <label className="social-enabled-toggle"><input type="checkbox" checked={profile.enabled} onChange={(event) => updateSocial(name, 'enabled', event.target.checked)} /><span>Show on sites</span></label>
                   <button type="button" className="icon-button danger-icon" aria-label={`Remove ${name} social link`} onClick={() => setConfirmAction({
                     title: `Remove ${name}?`,
-                    message: 'This permanently removes the social profile from CMS settings and both portfolios after you save.',
+                    message: 'This permanently removes the social profile from CMS settings and both portfolios.',
                     action: () => {
                       const social = { ...draft.social };
                       delete social[name];
@@ -238,7 +257,7 @@ export default function Settings() {
           </section>
 
           <section className="panel editor-panel settings-section">
-            <div className="panel-title"><div><h2>Contact information</h2><p>Shown in the contact area of each site.</p></div><button type="button" className="button button-muted" onClick={() => setConfirmAction({ title: 'Clear contact details?', message: 'This removes the public contact information from both portfolios after you save.', action: () => setDraft((current) => ({ ...current, contact: { ...defaults.contact } })) })}><Trash2 size={13} />Clear details</button></div>
+            <div className="panel-title"><div><h2>Contact information</h2><p>Shown in the contact area of each site.</p></div><button type="button" className="button button-muted" onClick={() => setConfirmAction({ title: 'Clear contact details?', message: 'This removes the public contact information from both portfolios.', action: () => setDraft((current) => ({ ...current, contact: { ...defaults.contact } })) })}><Trash2 size={13} />Clear details</button></div>
             <div className="settings-fields settings-grid">
               <TextField label="Contact email" value={draft.contact.email} type="email" onChange={(value) => update('contact', 'email', value)} placeholder="you@example.com" />
               <TextField label="Public phone number" value={draft.contact.phone} type="tel" onChange={(value) => update('contact', 'phone', value)} placeholder="+91 98765 43210" />
@@ -251,7 +270,7 @@ export default function Settings() {
           </section>
 
           <section className="panel editor-panel settings-section">
-            <div className="panel-title"><div><h2>Developer portfolio</h2><p>Control availability and set the link to your photography portfolio.</p></div><button type="button" className="button button-muted" onClick={() => setConfirmAction({ title: 'Reset developer portfolio settings?', message: 'This clears the saved cross-link and maintenance message and restores the default live setting after you save.', action: () => setDraft((current) => ({ ...current, proSite: { ...defaults.proSite } })) })}><Trash2 size={13} />Reset</button></div>
+            <div className="panel-title"><div><h2>Developer portfolio</h2><p>Control availability and set the link to your photography portfolio.</p></div><button type="button" className="button button-muted" onClick={() => setConfirmAction({ title: 'Reset developer portfolio settings?', message: 'This clears the saved cross-link and maintenance message and restores the default live setting.', action: () => setDraft((current) => ({ ...current, proSite: { ...defaults.proSite } })) })}><Trash2 size={13} />Reset</button></div>
             <div className="settings-fields settings-grid">
               <label className="structured-field settings-toggle"><span>Site is live</span><input type="checkbox" checked={draft.proSite.live !== false} onChange={(event) => update('proSite', 'live', event.target.checked)} /></label>
               <TextField label="Photography portfolio URL" value={draft.proSite.crossLinkToPhoto} type="url" onChange={(value) => update('proSite', 'crossLinkToPhoto', value)} placeholder="https://" />
@@ -260,7 +279,7 @@ export default function Settings() {
           </section>
 
           <section className="panel editor-panel settings-section">
-            <div className="panel-title"><div><h2>Photography portfolio</h2><p>Control availability and set the link back to your developer portfolio.</p></div><button type="button" className="button button-muted" onClick={() => setConfirmAction({ title: 'Reset photography portfolio settings?', message: 'This clears the saved cross-link and maintenance message and restores the default live setting after you save.', action: () => setDraft((current) => ({ ...current, photoSite: { ...defaults.photoSite } })) })}><Trash2 size={13} />Reset</button></div>
+            <div className="panel-title"><div><h2>Photography portfolio</h2><p>Control availability and set the link back to your developer portfolio.</p></div><button type="button" className="button button-muted" onClick={() => setConfirmAction({ title: 'Reset photography portfolio settings?', message: 'This clears the saved cross-link and maintenance message and restores the default live setting.', action: () => setDraft((current) => ({ ...current, photoSite: { ...defaults.photoSite } })) })}><Trash2 size={13} />Reset</button></div>
             <div className="settings-fields settings-grid">
               <label className="structured-field settings-toggle"><span>Site is live</span><input type="checkbox" checked={draft.photoSite.live !== false} onChange={(event) => update('photoSite', 'live', event.target.checked)} /></label>
               <TextField label="Developer portfolio URL" value={draft.photoSite.crossLinkToPro} type="url" onChange={(value) => update('photoSite', 'crossLinkToPro', value)} placeholder="https://" />
@@ -269,14 +288,14 @@ export default function Settings() {
           </section>
 
           <section className="panel editor-panel settings-section">
-            <div className="panel-title"><div><h2>Analytics IDs</h2><p>Optional public tracking identifiers. Never enter private keys or secrets here.</p></div><button type="button" className="button button-muted" onClick={() => setConfirmAction({ title: 'Clear analytics IDs?', message: 'This removes the configured analytics IDs from both portfolios after you save.', action: () => setDraft((current) => ({ ...current, analytics: { ...defaults.analytics } })) })}><Trash2 size={13} />Clear IDs</button></div>
+            <div className="panel-title"><div><h2>Analytics IDs</h2><p>Optional public tracking identifiers. Never enter private keys or secrets here.</p></div><button type="button" className="button button-muted" onClick={() => setConfirmAction({ title: 'Clear analytics IDs?', message: 'This removes the configured analytics IDs from both portfolios.', action: () => setDraft((current) => ({ ...current, analytics: { ...defaults.analytics } })) })}><Trash2 size={13} />Clear IDs</button></div>
             <div className="settings-fields settings-grid">
               <TextField label="Google Analytics measurement ID" value={draft.analytics.googleAnalyticsId} onChange={(value) => update('analytics', 'googleAnalyticsId', value)} placeholder="G-XXXXXXXXXX" />
               <TextField label="Google Tag Manager ID" value={draft.analytics.googleTagManagerId} onChange={(value) => update('analytics', 'googleTagManagerId', value)} placeholder="GTM-XXXXXXX" />
             </div>
           </section>
 
-          <div className="editor-actions settings-save"><button type="submit" className="button button-primary" disabled={save.isPending || !isDirty}><Save size={16} />{save.isPending ? 'Saving…' : 'Save settings'}</button><span>Changes publish immediately.</span></div>
+          <div className="editor-actions settings-save"><button type="submit" className="button button-primary" disabled={save.isPending || !isDirty}><Save size={16} />{save.isPending ? 'Saving…' : 'Save now'}</button><span>Changes save automatically.</span></div>
         </form>
       )}
       {confirmAction && <ConfirmDialog

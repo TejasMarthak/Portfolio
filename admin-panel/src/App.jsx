@@ -209,7 +209,7 @@ function ArrowUpRightIcon() {
 
 function ContentRoute({ route }) {
   const [site, section] = route.split('/');
-  return <ContentEditor site={site} section={section} title={`${site === 'pro' ? 'Developer portfolio' : 'Photo portfolio'} · ${contentTitles[route]}`} />;
+  return <ContentEditor key={route} site={site} section={section} title={`${site === 'pro' ? 'Developer portfolio' : 'Photo portfolio'} · ${contentTitles[route]}`} />;
 }
 
 function AuthenticatedLogin() {

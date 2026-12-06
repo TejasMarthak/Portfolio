@@ -1,4 +1,4 @@
-import { lazy, Suspense, useMemo } from 'react';
+import { lazy, Suspense, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Helmet } from 'react-helmet-async';
 import { useReducedMotion } from 'framer-motion';
@@ -7,6 +7,7 @@ import { api } from './api';
 import CustomCursor from '../../shared/CustomCursor.jsx';
 import { useIs3DCapable } from './hooks/useIs3DCapable';
 import Portfolio from './components/Portfolio';
+import PortfolioEntry from '../../shared/PortfolioEntry.jsx';
 import Preloader from './components/Preloader';
 import LightFieldFallback from './scene/LightFieldFallback';
 import '../../shared/media-viewer.css';
@@ -38,6 +39,7 @@ function ScenePlaceholder() {
 export default function App() {
   const is3DCapable = useIs3DCapable();
   const reducedMotion = useReducedMotion();
+  const [entered, setEntered] = useState(() => sessionStorage.getItem('photo-portfolio-entered') === 'true');
   const contentQuery = useQuery({ queryKey: ['photo'], queryFn: () => api.get('/api/photo/content'), staleTime: 300000, retry: 1 });
   const settingsQuery = useQuery({ queryKey: ['settings'], queryFn: () => api.get('/api/settings'), staleTime: 300000, retry: 1 });
   const content = useMemo(() => readData(contentQuery.data), [contentQuery.data]);
@@ -69,6 +71,10 @@ export default function App() {
   }, [content, settings.sections?.photo]);
   const proPortfolioUrl = settings.photoSite?.crossLinkToPro ||
     (['localhost', '127.0.0.1'].includes(window.location.hostname) ? 'http://localhost:5173' : '');
+  const enterPortfolio = () => {
+    sessionStorage.setItem('photo-portfolio-entered', 'true');
+    setEntered(true);
+  };
 
   const seo = content.seo || {};
   const pageTitle = seo.title || PAGE_TITLE;
@@ -103,7 +109,16 @@ export default function App() {
           </Suspense>
         </div>
       )}
-      {!hasContent && (contentQuery.isPending || settingsQuery.isPending) ? (
+      {!entered ? contentQuery.isError ? (
+        <main className="photo-error" role="alert">Gallery content is temporarily unavailable.</main>
+      ) : (
+        <PortfolioEntry
+          theme="photo"
+          loading={contentQuery.isPending || settingsQuery.isPending}
+          onEnter={enterPortfolio}
+          otherUrl={proPortfolioUrl}
+        />
+      ) : !hasContent && (contentQuery.isPending || settingsQuery.isPending) ? (
         <div className="photo-loading" role="status"><ScenePlaceholder /><span>Entering the gallery</span></div>
       ) : contentQuery.isError ? (
         <main className="photo-error" role="alert">Gallery content is temporarily unavailable.</main>
