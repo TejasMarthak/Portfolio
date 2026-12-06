@@ -5,20 +5,25 @@ const { clearStoredMediaReferences } = require('../src/services/clearStoredMedia
 function createContentDocument(value) {
   return {
     value,
+    _id: value._id || 'content-1',
     toObject() {
       return { ...this.value };
     },
-    set(key, nextValue) {
-      this.value[key] = nextValue;
-    },
-    async save() {
-      this.saved = true;
+    save() {
+      throw new Error('content documents should be updated directly');
     }
   };
 }
 
 function createContentModel(document) {
-  return { findOne: async () => document };
+  return {
+    findOne: async () => document,
+    updateOne: async (filter, update) => {
+      assert.deepEqual(filter, { _id: document._id });
+      assert.ok(update.$set);
+      Object.assign(document.value, update.$set);
+    }
+  };
 }
 
 test('clears deleted media references across portfolio content, site settings, and admin avatars', async () => {
@@ -71,8 +76,60 @@ test('clears deleted media references across portfolio content, site settings, a
   assert.deepEqual(photo.value.gallery, []);
   assert.equal(settings.value.social.portfolio.url, '');
   assert.equal(settings.value.analytics.googleAnalyticsId, 'G-EXAMPLE');
-  assert.equal(pro.saved, true);
-  assert.equal(photo.saved, true);
-  assert.equal(settings.saved, true);
   assert.deepEqual(updatedAdminIds, ['admin-1']);
+});
+
+test('does not write content documents that have no matching media references', async () => {
+  const media = {
+    publicId: 'photo-gallery/portrait-1',
+    url: 'https://res.cloudinary.com/demo/image/upload/photo-gallery/portrait-1.jpg'
+  };
+  let writeCount = 0;
+  const document = createContentDocument({ hero: { photoURL: 'https://example.com/photo.jpg' } });
+  const model = {
+    findOne: async () => document,
+    updateOne: async () => { writeCount += 1; }
+  };
+  const Admin = {
+    find: () => ({ select: () => ({ lean: async () => [] }) })
+  };
+
+  await clearStoredMediaReferences([media], {
+    ProContent: model,
+    PhotoContent: model,
+    SiteSettings: model,
+    Admin
+  });
+
+  assert.equal(writeCount, 0);
+});
+
+test('propagates content update failures so media deletion cannot report success', async () => {
+  const media = {
+    publicId: 'photo-gallery/portrait-1',
+    url: 'https://res.cloudinary.com/demo/image/upload/photo-gallery/portrait-1.jpg'
+  };
+  const document = createContentDocument({ hero: { photoURL: media.url } });
+  const model = {
+    findOne: async () => document,
+    updateOne: async () => { throw new Error('database write failed'); }
+  };
+  let adminQueryCount = 0;
+  const Admin = {
+    find: () => {
+      adminQueryCount += 1;
+      return { select: () => ({ lean: async () => [] }) };
+    }
+  };
+
+  await assert.rejects(
+    clearStoredMediaReferences([media], {
+      ProContent: model,
+      PhotoContent: model,
+      SiteSettings: model,
+      Admin
+    }),
+    /database write failed/
+  );
+  assert.equal(adminQueryCount, 0);
 });

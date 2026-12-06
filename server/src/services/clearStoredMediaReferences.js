@@ -14,23 +14,22 @@ async function clearStoredMediaReferences(mediaItems, models = {}) {
   ];
   const contents = await Promise.all(contentModels.map((Model) => Model.findOne({ singleton: 'default' })));
 
-  await Promise.all(contents.map(async (content) => {
+  await Promise.all(contents.map(async (content, index) => {
     if (!content) return;
     const values = content.toObject();
-    const changedKeys = new Set();
+    const updates = {};
     for (const media of mediaItems) {
       for (const [key, value] of Object.entries(values)) {
         if (['_id', '__v', 'singleton', 'createdAt', 'updatedAt'].includes(key)) continue;
         const result = removeMediaReferences(value, media);
         if (result.changed) {
           values[key] = result.value;
-          changedKeys.add(key);
+          updates[key] = result.value;
         }
       }
     }
-    if (!changedKeys.size) return;
-    for (const key of changedKeys) content.set(key, values[key]);
-    await content.save();
+    if (!Object.keys(updates).length) return;
+    await contentModels[index].updateOne({ _id: content._id }, { $set: updates });
   }));
 
   const adminModel = models.Admin || Admin;

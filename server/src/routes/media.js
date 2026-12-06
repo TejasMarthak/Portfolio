@@ -257,10 +257,15 @@ router.delete('/:id', verifyAccess, verifyCsrf, rateLimits.adminWrite, async (re
     }
     try {
       await clearStoredMediaReferences([media]);
-      await media.deleteOne();
     } catch (error) {
       console.error('[media] deletion cleanup failed:', error.code || error.name);
       return res.status(500).json({ error: 'The asset was deleted from storage, but its references could not be cleared. Retry deletion to finish cleanup.' });
+    }
+    try {
+      await media.deleteOne();
+    } catch (error) {
+      console.error('[media] library record deletion failed:', error.code || error.name);
+      return res.status(500).json({ error: 'The asset was deleted from storage and its references were cleared, but its library record could not be removed. Retry deletion to finish cleanup.' });
     }
     return res.status(204).end();
   } catch (error) {
