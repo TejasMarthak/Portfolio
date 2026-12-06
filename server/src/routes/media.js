@@ -244,14 +244,24 @@ router.delete('/:id', verifyAccess, verifyCsrf, rateLimits.adminWrite, async (re
   try {
     const media = await Media.findById(req.params.id);
     if (!media) return res.status(404).json({ error: 'Media not found' });
-    const deleted = await deleteFromCloudinary(media.publicId, media.resourceType);
-    if (!['ok', 'not found'].includes(deleted.result)) {
-      const error = new Error('Cloudinary did not confirm media deletion');
-      error.status = 502;
-      throw error;
+    let deleted;
+    try {
+      deleted = await deleteFromCloudinary(media.publicId, media.resourceType);
+    } catch (error) {
+      console.error('[media] Cloudinary deletion failed:', error.code || error.name);
+      return res.status(502).json({ error: 'Cloudinary could not delete this asset. Check the storage configuration and retry.' });
     }
-    await clearStoredMediaReferences([media]);
-    await media.deleteOne();
+    if (!deleted || !['ok', 'not found'].includes(deleted.result)) {
+      console.error('[media] Cloudinary deletion was not confirmed:', deleted?.result || 'unknown');
+      return res.status(502).json({ error: 'Cloudinary did not confirm deletion; the media item remains in the library.' });
+    }
+    try {
+      await clearStoredMediaReferences([media]);
+      await media.deleteOne();
+    } catch (error) {
+      console.error('[media] deletion cleanup failed:', error.code || error.name);
+      return res.status(500).json({ error: 'The asset was deleted from storage, but its references could not be cleared. Retry deletion to finish cleanup.' });
+    }
     return res.status(204).end();
   } catch (error) {
     return next(error);

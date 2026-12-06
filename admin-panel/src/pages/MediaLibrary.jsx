@@ -34,7 +34,7 @@ export default function MediaLibrary() {
       ]);
       toast.success('Media and all portfolio references deleted.');
     },
-    onError: () => toast.error('The media item could not be deleted.')
+    onError: (error) => toast.error(error.response?.data?.error || 'The media item could not be deleted.')
   });
   const removeAll = useMutation({
     mutationFn: () => api.delete('/api/media', { data: { confirmation: 'DELETE ALL' } }),
