@@ -451,7 +451,7 @@ export default function ContentEditor({ site, section, title }) {
             : sectionExists
               ? 'Read and edit this section. Add or remove repeatable items, then save your changes.'
               : 'This section has no content yet. Create it by adding content and saving.'}</p></div>
-          {sectionExists && <button type="button" className="button button-danger" onClick={() => setConfirmDeleteAll(true)} disabled={remove.isPending}><Trash2 size={14} />Delete all</button>}
+          <button type="button" className="button button-danger" onClick={() => setConfirmDeleteAll(true)} disabled={save.isPending || remove.isPending}><Trash2 size={14} />Delete all</button>
         </div>
         <form onSubmit={(event) => { event.preventDefault(); save.mutate(draft); }}>
           {Array.isArray(draft) ? (
