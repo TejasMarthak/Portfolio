@@ -12,7 +12,7 @@ import { cloudinaryBackgroundRemovalUrl } from '../../../shared/cloudinaryBackgr
 const sectionDefaults = {
   pro: {
     hero: { eyebrow: '', headline: '', subheadline: '', typingWords: [], photoURL: '', photoPublicId: '', photoAlt: '', removePhotoBackground: false, showResumeButton: true, resumeButtonText: 'View resume', cta1: { text: '', url: '' }, cta2: { text: '', url: '' }, buttons: [] },
-    about: { title: '', eyebrow: '', bio: '', photoURL: '', photoPublicId: '', photoAlt: '', stats: [], tags: [] },
+    about: { title: '', eyebrow: '', bio: '', photoURL: '', photoPublicId: '', photoAlt: '', removePhotoBackground: false, stats: [], tags: [] },
     skills: [],
     projects: [],
     hobby: { title: '', subtitle: '', photos: [], ctaText: '', ctaURL: '' },
@@ -150,6 +150,10 @@ function OptionsOrCustomField({ value, options, label, onChange }) {
   </>;
 }
 
+function isProProfilePhoto(site, section, key) {
+  return site === 'pro' && (section === 'hero' || section === 'about') && key === 'photoURL';
+}
+
 function ObjectFields({
   value, path, site, section, onChange, onUpload,
   categoryOptions = [], skillOptions = [], projectCategoryOptions = [], skillGroupCategoryOptions = []
@@ -173,7 +177,7 @@ function ObjectFields({
         </fieldset>;
       }
       const multiline = /bio|description|story|message/i.test(key);
-      const photoPreview = site === 'pro' && section === 'hero' && key === 'photoURL' && value.removePhotoBackground
+      const photoPreview = isProProfilePhoto(site, section, key) && value.removePhotoBackground
         ? cloudinaryBackgroundRemovalUrl(fieldValue, 700)
         : fieldValue;
       return <label className={`structured-field ${multiline ? 'field-wide' : ''}`} key={fieldPath.join('.')}>
@@ -199,8 +203,8 @@ function ObjectFields({
             if (idField) onChange([...fieldPath.slice(0, -1), idField], '');
           }} placeholder={/URL|url/i.test(key) ? 'https://' : ''} />
         )}
-        {site === 'pro' && section === 'hero' && key === 'removePhotoBackground' && (
-          <small className="field-note">Cloudinary AI background removal must be available on your account. Transparent PNG uploads work without it.</small>
+        {site === 'pro' && ['hero', 'about'].includes(section) && key === 'removePhotoBackground' && (
+          <small className="field-note">New profile photo uploads enable Cloudinary AI background removal automatically. Turn this off to keep the original background. Cloudinary AI must be available on your account.</small>
         )}
         {isMediaField(key) && (
           <div className="field-upload">
@@ -209,7 +213,7 @@ function ObjectFields({
                 className="media-field-preview"
                 src={photoPreview}
                 alt={`${label} preview`}
-                onError={site === 'pro' && section === 'hero' && key === 'photoURL' && value.removePhotoBackground
+                onError={isProProfilePhoto(site, section, key) && value.removePhotoBackground
                   ? (event) => {
                     event.currentTarget.onerror = null;
                     event.currentTarget.src = fieldValue;
@@ -452,6 +456,9 @@ export default function ContentEditor({ site, section, title }) {
     updatePath(path, media.url);
     const publicIdField = mediaIdField(key);
     if (publicIdField) updatePath([...path.slice(0, -1), publicIdField], media.publicId);
+    if (isProProfilePhoto(site, section, key)) {
+      updatePath([...path.slice(0, -1), 'removePhotoBackground'], true);
+    }
     toast.success('Uploaded media added to this field.');
   }
 

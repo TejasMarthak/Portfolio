@@ -156,6 +156,7 @@ function hasRenderableContent(value) {
 export default function Portfolio({ content, settings, canUse3D }) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [portraitFallbackKey, setPortraitFallbackKey] = useState('');
+  const [aboutPortraitFallbackKey, setAboutPortraitFallbackKey] = useState('');
   const heroRef = useRef(null);
   const reducedMotion = Boolean(useReducedMotion());
   const { scrollYProgress } = useScroll({ target: heroRef, offset: ['start start', 'end end'] });
@@ -190,6 +191,15 @@ export default function Portfolio({ content, settings, canUse3D }) {
   const portraitUrl = backgroundRemovalEnabled && !portraitTransformFailed
     ? transformedPortrait
     : cloudinaryUrl(hero.photoURL, 1000);
+  const transformedAboutPortrait = about.removePhotoBackground
+    ? cloudinaryBackgroundRemovalUrl(about.photoURL, 700)
+    : '';
+  const aboutBackgroundRemovalEnabled = Boolean(transformedAboutPortrait && transformedAboutPortrait !== about.photoURL);
+  const aboutPortraitKey = `${about.photoURL || ''}:${Boolean(about.removePhotoBackground)}`;
+  const aboutPortraitTransformFailed = aboutPortraitFallbackKey === aboutPortraitKey;
+  const aboutPortraitUrl = aboutBackgroundRemovalEnabled && !aboutPortraitTransformFailed
+    ? transformedAboutPortrait
+    : cloudinaryUrl(about.photoURL, 700);
   const sections = [
     { id: 'home', label: 'Home' },
     ...(aboutVisible ? [{ id: 'about', label: about.title || 'About' }] : []),
@@ -268,7 +278,16 @@ export default function Portfolio({ content, settings, canUse3D }) {
 
         {aboutVisible && <Section id="about" title={about.title || 'About'} eyebrow={about.eyebrow || 'A little context'}>
           <div className="about-layout">
-            {about.photoURL && <MediaTrigger className="about-media-trigger" src={about.photoURL} title={about.photoAlt || 'About photo'}><img className="about-photo" src={cloudinaryUrl(about.photoURL, 700)} alt={about.photoAlt || ''} loading="lazy" /></MediaTrigger>}
+            {about.photoURL && <MediaTrigger className="about-media-trigger" src={about.photoURL} title={about.photoAlt || 'About photo'}><img
+              className="about-photo"
+              src={aboutPortraitUrl}
+              alt={about.photoAlt || ''}
+              loading="lazy"
+              onError={aboutBackgroundRemovalEnabled && !aboutPortraitTransformFailed ? () => {
+                console.warn('[pro-about] Cloudinary background removal failed; showing the original portrait.');
+                setAboutPortraitFallbackKey(aboutPortraitKey);
+              } : undefined}
+            /></MediaTrigger>}
             <div className="about-copy">
               <p className="large-copy">{about.bio || ''}</p>
               <div className="stats-row">{(about.stats || []).map((stat, index) => <div key={`${stat.label}-${index}`}><strong>{stat.value}</strong><span>{stat.label}</span></div>)}</div>
