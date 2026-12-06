@@ -5,6 +5,7 @@ const { validateEnv } = require('./src/config/env');
 const app = require('./src/app');
 const { startKeepAlive } = require('./src/jobs/keepAlive');
 const { startWhatsApp } = require('./src/services/whatsapp');
+const { migrateContactStatuses } = require('./src/services/contactStatusMigration');
 
 const port = Number(process.env.PORT || 4000);
 
@@ -13,6 +14,7 @@ async function start() {
   process.env.NODE_ENV = env.NODE_ENV;
   mongoose.set('strictQuery', 'throw');
   await mongoose.connect(process.env.MONGODB_URI);
+  await migrateContactStatuses();
   await startWhatsApp();
   const server = app.listen(port, () => {
     console.log(`Portfolio API listening on ${port}`);

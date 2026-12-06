@@ -13,8 +13,11 @@ const { deleteMediaAssets } = require('../services/deleteMediaAssets');
 const ProContent = require('../models/ProContent');
 const PhotoContent = require('../models/PhotoContent');
 const { normalizedOrigins } = require('../config/origins');
+const { validateBody } = require('../middleware/validate');
+const { z } = require('zod');
 const router = express.Router();
 const folders = new Set(['pro-portfolio', 'photo-gallery', 'photo-videos', 'documents', 'admin-profile']);
+const deleteAllSchema = z.object({ confirmation: z.literal('DELETE ALL') }).strict();
 
 async function fetchPdfSource(url, range) {
   const request = (includeRange) => fetch(url, {
@@ -40,8 +43,7 @@ function privatePdfDownloadUrl(media, cloudName) {
   const apiSecret = process.env.CLOUDINARY_API_SECRET;
   if (!apiKey || !apiSecret) return '';
 
-  const publicId = media.publicId.replace(/\.pdf$/i, '');
-  return cloudinary.utils.private_download_url(publicId, 'pdf', {
+  return cloudinary.utils.private_download_url(media.publicId, undefined, {
     api_key: apiKey,
     api_secret: apiSecret,
     cloud_name: cloudName,
@@ -243,7 +245,7 @@ router.get('/', verifyAccess, async (req, res, next) => {
   }
 });
 
-router.delete('/', verifyAccess, verifyCsrf, rateLimits.adminWrite, async (_req, res, next) => {
+router.delete('/', verifyAccess, verifyCsrf, rateLimits.adminWrite, validateBody(deleteAllSchema), async (_req, res, next) => {
   try {
     const mediaItems = await Media.find({}).lean();
     const { deleted, failed } = await deleteMediaAssets(mediaItems, deleteFromCloudinary);

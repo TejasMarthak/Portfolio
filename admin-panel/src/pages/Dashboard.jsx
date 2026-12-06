@@ -3,6 +3,9 @@ import { ArrowUpRight, BriefcaseBusiness, Camera, Images, Mail } from 'lucide-re
 import { Link } from 'react-router-dom';
 import { api } from '../api';
 import toast from 'react-hot-toast';
+import contactStatuses from '../../../shared/contactStatuses.json';
+
+const contactStatusLabels = Object.fromEntries(contactStatuses.map(({ value, label }) => [value, label]));
 
 export default function Dashboard() {
   const queryClient = useQueryClient();
@@ -41,7 +44,7 @@ export default function Dashboard() {
       <section className="panel recent-contacts">
         <div className="panel-title"><div><h2>Recent inquiries</h2><p>Latest messages from both portfolio sites.</p></div><Link className="text-link" to="/general/contacts">Open inbox <ArrowUpRight size={14} /></Link></div>
         {contacts.isError ? <p className="empty-state">Inquiries are unavailable right now.</p> : (contacts.data?.data?.items || []).slice(0, 5).map((contact) => (
-          <div className="recent-row" key={contact._id}><span className={`source-tag source-${contact.source}`}>{contact.source}</span><div><strong>{contact.name}</strong><small>{contact.subject}</small></div><time>{new Date(contact.createdAt).toLocaleDateString()}</time><span className={`status-pill status-${contact.status}`}>{contact.status}</span></div>
+          <div className="recent-row" key={contact._id}><span className={`source-tag source-${contact.source}`}>{contact.source}</span><div><strong>{contact.name}</strong><small>{contact.subject}</small></div><time>{new Date(contact.createdAt).toLocaleDateString()}</time><span className={`status-pill status-${contact.status}`}>{contactStatusLabels[contact.status] || contact.status}</span></div>
         ))}
         {!contacts.isPending && !contacts.isError && !contacts.data?.data?.items?.length && <p className="empty-state">No inquiries yet.</p>}
       </section>

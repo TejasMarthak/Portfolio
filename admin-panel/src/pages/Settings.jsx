@@ -6,6 +6,7 @@ import { api } from '../api';
 import WhatsAppConnection from '../components/WhatsAppConnection';
 import EmailDeliveryTest from '../components/EmailDeliveryTest';
 import ConfirmDialog from '../components/ConfirmDialog';
+import whatsappMessageTemplate from '../../../shared/whatsappMessageTemplate.json';
 
 const sectionOptions = {
   pro: [
@@ -33,7 +34,14 @@ const defaultSections = Object.fromEntries(Object.entries(sectionOptions).map(([
 const defaults = {
   social: {},
   sections: defaultSections,
-  contact: { email: '', phone: '', whatsapp: '', location: '' },
+  contact: {
+    email: '',
+    phone: '',
+    whatsapp: '',
+    whatsappMessageTemplate: whatsappMessageTemplate.default,
+    whatsappStatusMessageTemplate: whatsappMessageTemplate.statusUpdate,
+    location: ''
+  },
   proSite: { live: true, maintenanceMsg: '', crossLinkToPhoto: '' },
   photoSite: { live: true, maintenanceMsg: '', crossLinkToPro: '' },
   analytics: { googleAnalyticsId: '', googleTagManagerId: '' }
@@ -92,9 +100,9 @@ function settingsDraft(settings = {}) {
   ]));
 }
 
-function TextField({ label, value, onChange, type = 'text', multiline = false, placeholder = '' }) {
+function TextField({ label, value, onChange, type = 'text', multiline = false, placeholder = '', rows = 3 }) {
   return <label className="structured-field"><span>{label}</span>{multiline
-    ? <textarea rows={3} value={value ?? ''} placeholder={placeholder} onChange={(event) => onChange(event.target.value)} />
+    ? <textarea rows={rows} value={value ?? ''} placeholder={placeholder} onChange={(event) => onChange(event.target.value)} />
     : <input type={type} value={value ?? ''} placeholder={placeholder} onChange={(event) => onChange(event.target.value)} />}</label>;
 }
 
@@ -234,10 +242,12 @@ export default function Settings() {
             <div className="settings-fields settings-grid">
               <TextField label="Contact email" value={draft.contact.email} type="email" onChange={(value) => update('contact', 'email', value)} placeholder="you@example.com" />
               <TextField label="Public phone number" value={draft.contact.phone} type="tel" onChange={(value) => update('contact', 'phone', value)} placeholder="+91 98765 43210" />
-              <TextField label="Public WhatsApp number" value={draft.contact.whatsapp} type="tel" onChange={(value) => update('contact', 'whatsapp', value)} placeholder="+91 98765 43210" />
+              <TextField label="Public WhatsApp number" value={draft.contact.whatsapp} type="tel" onChange={(value) => update('contact', 'whatsapp', value)} placeholder="International format with country code" />
+              <TextField label="WhatsApp draft message" value={draft.contact.whatsappMessageTemplate} onChange={(value) => update('contact', 'whatsappMessageTemplate', value)} multiline rows={9} />
+              <TextField label="WhatsApp inquiry status update" value={draft.contact.whatsappStatusMessageTemplate} onChange={(value) => update('contact', 'whatsappStatusMessageTemplate', value)} multiline rows={4} />
               <TextField label="Location" value={draft.contact.location} onChange={(value) => update('contact', 'location', value)} placeholder="City, Country" />
             </div>
-            <p className="social-help">Only details entered here are shown publicly on both portfolios. The WhatsApp contact link is separate from the private CMS notification connection.</p>
+            <p className="social-help">Set the business number and message used after contact form submission. Use {'{name}'}, {'{email}'}, {'{phone}'}, {'{subject}'}, {'{projectType}'}, {'{message}'}, or {'{source}'} in that draft. For an admin status update, use {'{name}'}, {'{source}'}, {'{subject}'}, {'{projectType}'}, or {'{status}'}; the saved inquiry's mobile number is the recipient. WhatsApp only opens a draft: the person using WhatsApp must review and send it.</p>
           </section>
 
           <section className="panel editor-panel settings-section">

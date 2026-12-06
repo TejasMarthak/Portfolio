@@ -51,7 +51,11 @@ services:
         sync: false
       - key: CLOUDINARY_API_SECRET
         sync: false
-      - key: GMAIL_USER
+      - key: RESEND_API_KEY
+        sync: false
+      - key: EMAIL_FROM
+        sync: false
+      - key: EMAIL_TO
         sync: false
       - key: YOUR_WHATSAPP_JID
         sync: false

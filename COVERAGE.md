@@ -3,10 +3,10 @@
 ## Cross-system inventory
 
 - API route groups: `/ping`, `/health`, `/api/auth/*`, `/api/pro/*`, `/api/photo/*`, `/api/contact/*`, `/api/email/*`, `/api/media/*`, `/api/whatsapp/*`, `/api/settings/*`, `/sitemap.xml`, `/robots.txt`.
-- Frontend API calls: auth status/me/logout/refresh/avatar; pro/photo content; contact create/status; settings; media list/upload/delete; email test; WhatsApp status/connect/pairing/disconnect/test.
-- Environment variables: `NODE_ENV`, `PORT`, `MONGODB_URI`, `REDIS_URL`, `SERVER_URL`, `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, `JWT_ACCESS_EXPIRES`, `JWT_REFRESH_EXPIRES`, `JWT_ISSUER`, `JWT_AUDIENCE`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_CALLBACK_URL`, `ADMIN_EMAIL`, `ADMIN_EMAILS`, `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`, `GMAIL_USER`, `YOUR_WHATSAPP_JID`, `PRO_CLIENT_URL`, `PHOTO_CLIENT_URL`, `ADMIN_CLIENT_URL`, and frontend `VITE_API_URL`, `VITE_PRO_URL`, `VITE_PHOTO_URL`.
-- External services: MongoDB, Redis, Google OAuth, Cloudinary, FormSubmit, Gmail configuration, Baileys/WhatsApp, Google Fonts, YouTube/Vimeo embeds, Vercel, and Render.
-- Third-party scripts/packages: reviewed through package manifests, lockfile audit, React/Vite, TanStack Query, Axios, Three.js/R3F, GSAP/Lenis, Framer Motion, PDF.js, Mongoose, Passport, JWT, Helmet, CORS, Express, Redis, Cloudinary, Baileys, and Zod.
+- Frontend API calls: auth status/me/logout/refresh/avatar; pro/photo content; contact create; settings; media list/upload/delete; email test; WhatsApp status/connect/pairing/disconnect/test.
+- Environment variables: `NODE_ENV`, `PORT`, `MONGODB_URI`, `REDIS_URL`, `SERVER_URL`, `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, `JWT_ACCESS_EXPIRES`, `JWT_REFRESH_EXPIRES`, `JWT_ISSUER`, `JWT_AUDIENCE`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_CALLBACK_URL`, `ADMIN_EMAIL`, `ADMIN_EMAILS`, `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`, `RESEND_API_KEY`, `EMAIL_FROM`, `EMAIL_TO`, `YOUR_WHATSAPP_JID`, `PRO_CLIENT_URL`, `PHOTO_CLIENT_URL`, `ADMIN_CLIENT_URL`, and frontend `VITE_API_URL`, `VITE_PRO_URL`, `VITE_PHOTO_URL`.
+- External services: MongoDB, Redis, Google OAuth, Cloudinary, Resend, Baileys/WhatsApp, Google Fonts, YouTube/Vimeo embeds, Vercel, and Render.
+- Third-party scripts/packages: reviewed through package manifests, lockfile audit, React/Vite, TanStack Query, Axios, Three.js/R3F, GSAP/Lenis, Framer Motion, PDF.js, Mongoose, Passport, JWT, Helmet, CORS, Express, Redis, Cloudinary, Baileys, Resend, and Zod.
 
 | file | reviewed | findings |
 |---|---|---|
@@ -98,6 +98,8 @@
 | `server/src/services/cloudinary.js` | Y |  |
 | `server/src/services/content.js` | Y |  |
 | `server/src/services/deleteMediaAssets.js` | Y |  |
+| `server/src/services/email.js` | Y |  |
+| `server/src/services/contactWhatsApp.js` | Y |  |
 | `server/src/services/mediaReferences.js` | Y |  |
 | `server/src/services/oauthState.js` | Y |  |
 | `server/src/services/whatsapp.js` | Y |  |
@@ -106,7 +108,7 @@
 | `server/test/authCookies.test.js` | Y |  |
 | `server/test/contactNotifications.test.js` | Y |  |
 | `server/test/deleteMediaAssets.test.js` | Y |  |
-| `server/test/formSubmit.test.js` | Y |  |
+| `server/test/email.test.js` | Y |  |
 | `server/test/mediaReferences.test.js` | Y |  |
 | `server/test/mediaUpload.test.js` | Y |  |
 | `server/test/oauthState.test.js` | Y |  |
@@ -119,7 +121,6 @@
 | `shared/cloudinaryBackgroundRemoval.js` | Y |  |
 | `shared/custom-cursor.css` | Y |  |
 | `shared/deviceRendering.js` | Y |  |
-| `shared/formSubmit.js` | Y |  |
 | `shared/media-viewer.css` | Y |  |
 | `tsconfig.base.json` | Y |  |
 | `turbo.json` | Y |  |

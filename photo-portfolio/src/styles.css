@@ -121,10 +121,19 @@ h1, h2, h3, .photo-hero-copy > p, .story-row p, .about-photo-copy p { overflow-w
 .photo-contact-form { width: min(100%, 900px); margin: 0 auto; padding: clamp(20px, 3.5vw, 38px); display: grid; grid-template-columns: 1fr 1fr; gap: 15px; border: 1px solid #f2e9d838; border-radius: 12px; background: #17120d80; box-shadow: 0 28px 90px #00000055, inset 0 1px #ffffff16; backdrop-filter: blur(22px) saturate(140%); -webkit-backdrop-filter: blur(22px) saturate(140%); }
 .photo-contact-form label { display: grid; gap: 8px; color: #bfb4a3; font-size: 11px; }
 .photo-contact-form label span { color: #807568; }
+.photo-contact-form .field-label-name, .photo-contact-form .phone-number-field-label { display: block; }
+.photo-contact-form .required-mark { color: var(--amber); }
+.photo-contact-form .phone-number-input { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); gap: 15px; }
+.photo-contact-form .phone-number-input label { min-width: 0; }
 .photo-contact-form input, .photo-contact-form select, .photo-contact-form textarea { width: 100%; border: 1px solid #f2e9d832; border-radius: 2px; outline: none; padding: 13px; color: var(--cream); background: #09070582; box-shadow: inset 0 1px #ffffff08; font-size: 13px; transition: background .2s ease, border-color .2s ease; }
 .photo-contact-form input:focus, .photo-contact-form select:focus, .photo-contact-form textarea:focus { border-color: var(--amber); background: #090705c9; }
 .photo-contact-form select option { color: var(--cream); background: #090705; }
 .photo-contact-form textarea { resize: vertical; }
+.contact-whatsapp-notice { margin: 0; color: #bfb4a3; font-size: 11px; }
+.contact-result { width: min(100%, 900px); margin: 18px auto 0; padding: 18px 22px; border: 1px solid #f2e9d838; border-radius: 10px; background: #17120dbb; color: #bfb4a3; font-size: 13px; }
+.contact-result p { margin: 0 0 10px; }
+.contact-result p:last-child { margin-bottom: 0; }
+.contact-result a { display: inline-flex; margin: 2px 0 10px; }
 .photo-field-wide { grid-column: 1 / -1; }
 .photo-button { display: inline-flex; gap: 12px; align-items: center; justify-content: center; width: fit-content; min-height: 47px; padding: 0 20px; border-radius: 2px; font-size: 11px; letter-spacing: .08em; }
 .photo-button-fill { border: 1px solid var(--amber); color: #150f07; background: var(--amber); cursor: pointer; }
@@ -189,6 +198,7 @@ h1, h2, h3, .photo-hero-copy > p, .story-row p, .about-photo-copy p { overflow-w
   .photo-contact-form { grid-template-columns: 1fr; }
   .photo-contact-form { padding: 19px 15px; }
   .photo-contact-form label, .photo-field-wide { grid-column: auto; }
+  .photo-contact-form .phone-number-input { grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); gap: 10px; }
   .photo-footer { align-items: flex-start; flex-direction: column; }
 }
 

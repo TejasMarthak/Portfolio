@@ -1,0 +1,4 @@
+{
+  "default": "Hi, I just submitted a contact request through the {source} portfolio.\n\nName: {name}\nEmail: {email}\nPhone: {phone}\nSubject: {subject}\nProject type: {projectType}\n\nMessage:\n{message}",
+  "statusUpdate": "Hello {name}, your {source} inquiry “{subject}” is now marked as {status}. Reply to this message if you have any questions."
+}

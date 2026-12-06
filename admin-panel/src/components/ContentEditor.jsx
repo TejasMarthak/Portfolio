@@ -5,6 +5,7 @@ import toast from 'react-hot-toast';
 import { api } from '../api';
 import DropUpload from './DropUpload';
 import ConfirmDialog from './ConfirmDialog';
+import DeleteAllDialog from './DeleteAllDialog';
 import { cloudinaryBackgroundRemovalUrl } from '../../../shared/cloudinaryBackgroundRemoval.js';
 
 const sectionDefaults = {
@@ -392,7 +393,7 @@ export default function ContentEditor({ site, section, title }) {
   const skillGroupCategoryOptions = site === 'pro'
     ? [...new Set((data?.data?.content?.skills || []).map((group) => group.category).filter(Boolean))]
     : [];
-  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [confirmDeleteAll, setConfirmDeleteAll] = useState(false);
   const sectionExists = hasSectionContent(currentValue);
 
   useEffect(() => {
@@ -409,9 +410,9 @@ export default function ContentEditor({ site, section, title }) {
     onError: (error) => toast.error(error.response?.data?.error || 'Changes could not be saved.')
   });
   const remove = useMutation({
-    mutationFn: () => api.delete(`/api/${site}/${section}`),
+    mutationFn: () => api.delete(`/api/${site}/${section}`, { data: { confirmation: 'DELETE ALL' } }),
     onSuccess: async () => {
-      setConfirmDelete(false);
+      setConfirmDeleteAll(false);
       setDraft(sectionDefaults[site][section]);
       await queryClient.invalidateQueries({ queryKey: [site] });
       toast.success(`${title} content deleted.`);
@@ -450,7 +451,7 @@ export default function ContentEditor({ site, section, title }) {
             : sectionExists
               ? 'Read and edit this section. Add or remove repeatable items, then save your changes.'
               : 'This section has no content yet. Create it by adding content and saving.'}</p></div>
-          {sectionExists && <button type="button" className="button button-danger" onClick={() => setConfirmDelete(true)} disabled={remove.isPending}><Trash2 size={14} />Delete section</button>}
+          {sectionExists && <button type="button" className="button button-danger" onClick={() => setConfirmDeleteAll(true)} disabled={remove.isPending}><Trash2 size={14} />Delete all</button>}
         </div>
         <form onSubmit={(event) => { event.preventDefault(); save.mutate(draft); }}>
           {Array.isArray(draft) ? (
@@ -461,7 +462,13 @@ export default function ContentEditor({ site, section, title }) {
           <div className="editor-actions"><button type="submit" className="button button-primary" disabled={save.isPending || remove.isPending || !isDirty}><Save size={16} />{save.isPending ? 'Saving…' : sectionExists ? 'Save changes' : 'Create section'}</button><span>Changes publish when saved.</span></div>
         </form>
       </section>
-      {confirmDelete && <ConfirmDialog title={`Delete ${title} content?`} message="This permanently removes the saved content for this section from the API and live portfolio. Uploaded files remain in the media library until you delete them there." onCancel={() => setConfirmDelete(false)} onConfirm={() => remove.mutate()} busy={remove.isPending} />}
+      {confirmDeleteAll && <DeleteAllDialog
+        title={`Permanently delete all ${title} content?`}
+        message="This removes the saved content for this section from the API and live portfolio, discards unsaved edits, and leaves uploaded files in the media library. This cannot be undone."
+        onCancel={() => setConfirmDeleteAll(false)}
+        onConfirm={() => remove.mutate()}
+        busy={remove.isPending}
+      />}
     </div>
   );
 }

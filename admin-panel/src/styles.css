@@ -113,10 +113,13 @@ button:disabled { opacity: .58; cursor: not-allowed !important; }
 .switch-on { background: #4f46e5; }
 .switch-on span { transform: translateX(14px); }
 .status-pill { width: fit-content; padding: 4px 7px; border-radius: 99px; font-size: 8px; text-transform: capitalize; }
-.status-on, .status-replied { color: #15803d; background: #dcfce7; }
+.status-on, .status-contacted, .status-confirmed { color: #15803d; background: #dcfce7; }
 .status-off { color: #b45309; background: #fef3c7; }
 .status-new { color: #4338ca; background: #e0e7ff; }
-.status-read { color: #475569; background: #f1f5f9; }
+.status-in_review { color: #475569; background: #f1f5f9; }
+.status-awaiting_response { color: #b45309; background: #fef3c7; }
+.status-rejected { color: #b91c1c; background: #fee2e2; }
+.status-completed { color: #0f766e; background: #ccfbf1; }
 .recent-contacts { overflow: hidden; }
 .recent-row { min-height: 55px; padding: 9px 22px; display: grid; grid-template-columns: 64px 1fr 80px 60px; gap: 12px; align-items: center; border-bottom: 1px solid #f0f2f5; }
 .recent-row:last-child { border-bottom: 0; }
@@ -253,7 +256,10 @@ td small { margin-top: 4px; color: #94a3b8; font-size: 8px; }
 .message-field { grid-column: 1 / -1; }
 .message-field dd { white-space: pre-wrap; line-height: 1.6; }
 .contact-detail > .field-label { margin-top: 10px; }
+.contact-detail input { width: 100%; min-height: 36px; padding: 8px 10px; border: 1px solid #dce2eb; border-radius: 6px; outline-color: #818cf8; color: #334155; font-size: 10px; }
 .contact-detail textarea { width: 100%; padding: 10px; border: 1px solid #dce2eb; border-radius: 6px; outline-color: #818cf8; color: #334155; font-size: 10px; resize: vertical; }
+.contact-detail .dialog-actions { flex-wrap: wrap; }
+.contacts-heading-actions { display: flex; align-items: center; gap: 12px; }
 .sent-badges { padding: 9px; border-radius: 5px; color: #64748b; background: #f8fafc; font-size: 9px; }
 .dialog-actions { margin-top: 15px; display: flex; justify-content: flex-end; gap: 8px; }
 .confirm-dialog { width: min(100%, 390px); padding: 22px; border-radius: 10px; background: #fff; box-shadow: 0 20px 70px #0f172a35; }
@@ -427,5 +433,5 @@ td small { margin-top: 4px; color: #94a3b8; font-size: 8px; }
   .filter-row { width: 100%; }
   .filter-row label, .filter-row select { width: 100%; }
   .page-heading { align-items: flex-start; }
-  .media-heading-actions { align-items: flex-end; flex-direction: column; gap: 7px; }
+  .media-heading-actions, .contacts-heading-actions { align-items: flex-end; flex-direction: column; gap: 7px; }
 }

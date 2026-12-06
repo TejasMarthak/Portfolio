@@ -1,0 +1,9 @@
+[
+  { "value": "new", "label": "New" },
+  { "value": "in_review", "label": "In review" },
+  { "value": "contacted", "label": "Contacted" },
+  { "value": "awaiting_response", "label": "Awaiting response" },
+  { "value": "confirmed", "label": "Confirmed" },
+  { "value": "rejected", "label": "Rejected" },
+  { "value": "completed", "label": "Completed" }
+]

@@ -4,6 +4,7 @@ import { Copy, Trash2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { api, cloudinaryUrl } from '../api';
 import ConfirmDialog from '../components/ConfirmDialog';
+import DeleteAllDialog from '../components/DeleteAllDialog';
 import DropUpload from '../components/DropUpload';
 
 export default function MediaLibrary() {
@@ -12,7 +13,6 @@ export default function MediaLibrary() {
   const [folder, setFolder] = useState('');
   const [pendingDelete, setPendingDelete] = useState(null);
   const [confirmDeleteAll, setConfirmDeleteAll] = useState(false);
-  const [deleteConfirmation, setDeleteConfirmation] = useState('');
   const query = useQuery({
     queryKey: ['media', type, folder],
     queryFn: () => api.get('/api/media', { params: { type: type || undefined, folder: folder || undefined } })
@@ -36,10 +36,9 @@ export default function MediaLibrary() {
     onError: () => toast.error('The media item could not be deleted.')
   });
   const removeAll = useMutation({
-    mutationFn: () => api.delete('/api/media'),
+    mutationFn: () => api.delete('/api/media', { data: { confirmation: 'DELETE ALL' } }),
     onSuccess: async ({ data }) => {
       setConfirmDeleteAll(false);
-      setDeleteConfirmation('');
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['media'] }),
         queryClient.invalidateQueries({ queryKey: ['media-count-all'] }),
@@ -101,41 +100,13 @@ export default function MediaLibrary() {
       )}
       {!query.isPending && !query.isError && !query.data?.data?.items?.length && <p className="empty-state panel">Your media library is empty. Upload an image, video, or document to get started.</p>}
       {pendingDelete && <ConfirmDialog title="Delete media everywhere?" message="This permanently deletes the Cloudinary asset, removes it from the media library, and clears its references from both portfolios." onCancel={() => setPendingDelete(null)} onConfirm={() => remove.mutate(pendingDelete._id)} busy={remove.isPending} />}
-      {confirmDeleteAll && (
-        <div className="dialog-backdrop" role="presentation" onMouseDown={(event) => {
-          if (event.target === event.currentTarget && !removeAll.isPending) {
-            setConfirmDeleteAll(false);
-            setDeleteConfirmation('');
-          }
-        }}>
-          <section className="confirm-dialog delete-all-dialog" role="alertdialog" aria-modal="true" aria-labelledby="delete-all-title">
-            <h2 id="delete-all-title">Permanently delete all media?</h2>
-            <p>This deletes all {allMediaCount.data?.data?.total ?? '…'} assets in the media library, regardless of the current filters. It also clears their references from both portfolios and profile photos. This cannot be undone.</p>
-            <label className="delete-all-confirm-label" htmlFor="delete-all-confirmation">Type <strong>DELETE ALL</strong> to confirm</label>
-            <input
-              id="delete-all-confirmation"
-              className="delete-all-confirm-input"
-              value={deleteConfirmation}
-              onChange={(event) => setDeleteConfirmation(event.target.value)}
-              autoComplete="off"
-              autoFocus
-              disabled={removeAll.isPending}
-            />
-            <div className="dialog-actions">
-              <button type="button" className="button button-muted" onClick={() => {
-                setConfirmDeleteAll(false);
-                setDeleteConfirmation('');
-              }} disabled={removeAll.isPending}>Cancel</button>
-              <button
-                type="button"
-                className="button button-danger"
-                onClick={() => removeAll.mutate()}
-                disabled={deleteConfirmation !== 'DELETE ALL' || removeAll.isPending || !allMediaCount.data?.data?.total}
-              >{removeAll.isPending ? 'Deleting…' : 'Permanently delete all'}</button>
-            </div>
-          </section>
-        </div>
-      )}
+      {confirmDeleteAll && <DeleteAllDialog
+        title="Permanently delete all media?"
+        message={`This deletes all ${allMediaCount.data?.data?.total ?? '…'} assets, regardless of the current filters. It also clears their references from both portfolios and profile photos. This cannot be undone.`}
+        onCancel={() => setConfirmDeleteAll(false)}
+        onConfirm={() => removeAll.mutate()}
+        busy={removeAll.isPending}
+      />}
     </div>
   );
 }

@@ -276,8 +276,8 @@ test('inline PDF falls back to a signed Cloudinary download when public delivery
   assert.equal(requests.filter(({ url }) => url.startsWith('https://res.cloudinary.com/')).length, 2);
   const signedDownload = new URL(requests.find(({ url }) => url.startsWith('https://api.cloudinary.com/')).url);
   assert.equal(signedDownload.pathname, '/v1_1/test-cloud/raw/download');
-  assert.equal(signedDownload.searchParams.get('public_id'), 'pro-portfolio/resume');
-  assert.equal(signedDownload.searchParams.get('format'), 'pdf');
+  assert.equal(signedDownload.searchParams.get('public_id'), 'pro-portfolio/resume.pdf');
+  assert.equal(signedDownload.searchParams.has('format'), false);
   assert.equal(signedDownload.searchParams.get('api_key'), 'test-key');
   assert.ok(signedDownload.searchParams.get('signature'));
 });

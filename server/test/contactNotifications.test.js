@@ -1,168 +1,332 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const express = require('express');
-const jwt = require('jsonwebtoken');
 const { createContactRouter } = require('../src/routes/contact');
 
-test('contact submissions are saved and return a short-lived browser email delivery token', async (context) => {
-  const originalSecret = process.env.JWT_ACCESS_SECRET;
-  const originalRecipient = process.env.GMAIL_USER;
-  const secret = 'test-secret-with-more-than-thirty-two-characters';
-  process.env.JWT_ACCESS_SECRET = secret;
-  process.env.GMAIL_USER = 'owner@example.com';
-  let whatsappStarted = false;
-  const updates = [];
-  const Contact = {
-    create: async (values) => ({
-      ...values,
-      _id: 'contact-test-id',
-      toObject() {
-        return { ...this };
-      }
-    }),
-    updateOne: async (query, update) => {
-      updates.push({ query, update });
-      return { matchedCount: 1 };
-    }
-  };
+function createServer(context, dependencies) {
   const app = express();
   app.use(express.json());
   app.use('/api/contact', createContactRouter({
-    Contact,
-    sendWhatsAppMessage: async () => {
-      whatsappStarted = true;
-      return { sent: true };
-    }
+    verifyAccess: (_req, _res, next) => next(),
+    verifyCsrf: (_req, _res, next) => next(),
+    adminWrite: (_req, _res, next) => next(),
+    contactRateLimit: (_req, _res, next) => next(),
+    ...dependencies
   }));
   const server = app.listen(0);
   context.after(() => new Promise((resolve, reject) => {
     server.close((error) => error ? reject(error) : resolve());
   }));
-  context.after(() => {
-    if (originalSecret === undefined) delete process.env.JWT_ACCESS_SECRET;
-    else process.env.JWT_ACCESS_SECRET = originalSecret;
-    if (originalRecipient === undefined) delete process.env.GMAIL_USER;
-    else process.env.GMAIL_USER = originalRecipient;
+  return new Promise((resolve) => server.once('listening', () => resolve(server)));
+}
+
+function validSubmission(overrides = {}) {
+  return {
+    source: 'pro',
+    name: 'Test visitor',
+    email: 'visitor@example.com',
+    phone: '+1 (202) 555-0123',
+    subject: 'Test inquiry',
+    message: 'Testing the contact form',
+    ...overrides
+  };
+}
+
+test('saves an inquiry, reports email delivery, and returns a WhatsApp draft with submitted values', async (context) => {
+  const events = [];
+  let savedValues;
+  const server = await createServer(context, {
+    Contact: {
+      create: async (values) => {
+        events.push('saved');
+        savedValues = values;
+        return { ...values, _id: 'contact-test-id', toObject() { return { ...this }; } };
+      },
+      updateOne: async (query, update) => {
+        events.push('email-status-updated');
+        assert.deepEqual(query, { _id: 'contact-test-id' });
+        assert.deepEqual(update, { $set: { emailSent: true } });
+        return { matchedCount: 1 };
+      }
+    },
+    SiteSettings: {
+      findOne: () => ({
+        lean: async () => ({
+          contact: {
+            whatsapp: '+1 (202) 555-0123',
+            whatsappMessageTemplate: 'Hello {name} ({email}) from {source}: {subject} — {message}'
+          }
+        })
+      })
+    },
+    sendContactEmail: async (contact) => {
+      events.push('email-sent');
+      assert.equal(contact._id, 'contact-test-id');
+      assert.equal(contact.message, 'Testing the contact form');
+      return { status: 'sent' };
+    }
   });
-  await new Promise((resolve) => server.once('listening', resolve));
 
   const response = await fetch(`http://127.0.0.1:${server.address().port}/api/contact`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({
-      source: 'pro',
-      name: 'Test visitor',
-      email: 'visitor@example.com',
-      subject: 'Test inquiry',
-      message: 'Testing the contact form'
-    })
+    body: JSON.stringify(validSubmission())
   });
-
   const body = await response.json();
+
   assert.equal(response.status, 202);
   assert.equal(body.ok, true);
-  assert.equal(body.message, 'Your message has been received');
   assert.equal(body.contactId, 'contact-test-id');
-  assert.equal(body.emailDelivery.recipient, 'owner@example.com');
-  assert.equal(body.emailDelivery.fields.source, 'pro');
-  const token = jwt.verify(body.emailDelivery.statusToken, secret);
-  assert.equal(token.purpose, 'contact-email-status');
-  assert.equal(token.contactId, 'contact-test-id');
-  assert.equal(whatsappStarted, true);
+  assert.equal(body.emailNotification, 'sent');
+  assert.equal(savedValues.source, 'pro');
+  assert.equal(savedValues.phone, '+12025550123');
+  assert.deepEqual(events, ['saved', 'email-sent', 'email-status-updated']);
+  const draft = new URL(body.whatsappDraftUrl);
+  assert.equal(draft.origin, 'https://wa.me');
+  assert.equal(draft.pathname, '/12025550123');
+  const draftText = draft.searchParams.get('text');
+  assert.match(draftText, /Hello Test visitor \(visitor@example\.com\) from Developer: Test inquiry/);
+  assert.match(draftText, /Testing the contact form/);
 });
 
-test('only the signed contact email token can mark its own inquiry as delivered', async (context) => {
-  const originalSecret = process.env.JWT_ACCESS_SECRET;
-  const secret = 'test-secret-with-more-than-thirty-two-characters';
-  process.env.JWT_ACCESS_SECRET = secret;
-  const updates = [];
-  const Contact = {
-    updateOne: async (query, update) => {
-      updates.push({ query, update });
-      return { matchedCount: 1 };
-    }
-  };
-  const app = express();
-  app.use(express.json());
-  app.use('/api/contact', createContactRouter({
-    Contact,
-    sendWhatsAppMessage: async () => ({ sent: true })
-  }));
-  const server = app.listen(0);
-  context.after(() => new Promise((resolve, reject) => {
-    server.close((error) => error ? reject(error) : resolve());
-  }));
+test('a provider failure does not undo a saved contact or claim delivery', async (context) => {
+  const errors = [];
+  const originalError = console.error;
+  console.error = (...args) => errors.push(args);
   context.after(() => {
-    if (originalSecret === undefined) delete process.env.JWT_ACCESS_SECRET;
-    else process.env.JWT_ACCESS_SECRET = originalSecret;
+    console.error = originalError;
   });
-  await new Promise((resolve) => server.once('listening', resolve));
-
-  const token = jwt.sign({
-    purpose: 'contact-email-status',
-    contactId: 'contact-test-id'
-  }, secret, {
-    expiresIn: '15m',
-    issuer: process.env.JWT_ISSUER || 'portfolio-admin',
-    audience: process.env.JWT_AUDIENCE || 'portfolio-admin-api',
-    algorithm: 'HS256'
-  });
-  const response = await fetch(
-    `http://127.0.0.1:${server.address().port}/api/contact/contact-test-id/email-status`,
-    {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ statusToken: token })
-    }
-  );
-
-  assert.equal(response.status, 200);
-  assert.deepEqual(await response.json(), { ok: true, emailSent: true });
-  assert.deepEqual(updates, [{
-    query: { _id: 'contact-test-id' },
-    update: { $set: { emailSent: true } }
-  }]);
-});
-
-test('rejects contact email status tokens for a different inquiry', async (context) => {
-  const originalSecret = process.env.JWT_ACCESS_SECRET;
-  const secret = 'test-secret-with-more-than-thirty-two-characters';
-  process.env.JWT_ACCESS_SECRET = secret;
-  const updates = [];
-  const app = express();
-  app.use(express.json());
-  app.use('/api/contact', createContactRouter({
+  let saved = false;
+  const server = await createServer(context, {
     Contact: {
-      updateOne: async (...args) => {
-        updates.push(args);
-        return { matchedCount: 1 };
+      create: async (values) => {
+        saved = true;
+        return { ...values, _id: 'saved-contact', toObject() { return { ...this }; } };
+      },
+      updateOne: async () => {
+        assert.fail('Failed delivery must not mark the email as sent');
       }
     },
-    sendWhatsAppMessage: async () => ({ sent: true })
-  }));
-  const server = app.listen(0);
-  context.after(() => new Promise((resolve, reject) => {
-    server.close((error) => error ? reject(error) : resolve());
-  }));
-  context.after(() => {
-    if (originalSecret === undefined) delete process.env.JWT_ACCESS_SECRET;
-    else process.env.JWT_ACCESS_SECRET = originalSecret;
-  });
-  await new Promise((resolve) => server.once('listening', resolve));
-
-  const token = jwt.sign({
-    purpose: 'contact-email-status',
-    contactId: 'another-contact-id'
-  }, secret, { expiresIn: '15m' });
-  const response = await fetch(
-    `http://127.0.0.1:${server.address().port}/api/contact/contact-test-id/email-status`,
-    {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ statusToken: token })
+    SiteSettings: {
+      findOne: () => ({ lean: async () => ({ contact: { whatsapp: 'invalid' } }) })
+    },
+    sendContactEmail: async () => {
+      throw Object.assign(new Error('provider failure'), { code: 'EMAIL_PROVIDER_REJECTED' });
     }
-  );
+  });
 
-  assert.equal(response.status, 403);
-  assert.deepEqual(updates, []);
+  const response = await fetch(`http://127.0.0.1:${server.address().port}/api/contact`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(validSubmission())
+  });
+  const body = await response.json();
+
+  assert.equal(response.status, 202);
+  assert.equal(saved, true);
+  assert.equal(body.emailNotification, 'failed');
+  assert.equal(body.whatsappDraftUrl, null);
+  assert.equal(errors.length, 1);
+  assert.equal(errors[0][0], '[contact] email notification not sent:');
+  assert.equal(errors[0][1], 'EMAIL_PROVIDER_REJECTED');
+});
+
+test('reports missing email configuration without preventing inquiry delivery or save', async (context) => {
+  let saved = false;
+  const server = await createServer(context, {
+    Contact: {
+      create: async (values) => {
+        saved = true;
+        return { ...values, _id: 'saved-contact', toObject() { return { ...this }; } };
+      },
+      updateOne: async () => assert.fail('An unconfigured email must not be marked as sent')
+    },
+    SiteSettings: {
+      findOne: () => ({ lean: async () => ({ contact: {} }) })
+    },
+    sendContactEmail: async () => ({ status: 'not_configured' })
+  });
+
+  const response = await fetch(`http://127.0.0.1:${server.address().port}/api/contact`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(validSubmission())
+  });
+
+  assert.equal(response.status, 202);
+  assert.equal(saved, true);
+  assert.equal((await response.json()).emailNotification, 'not_configured');
+});
+
+test('rejects invalid contact details before saving or notifying', async (context) => {
+  let saveCalled = false;
+  const server = await createServer(context, {
+    Contact: {
+      create: async () => {
+        saveCalled = true;
+        throw new Error('Should not be called');
+      }
+    },
+    SiteSettings: {
+      findOne: () => ({ lean: async () => ({ contact: {} }) })
+    },
+    sendContactEmail: async () => assert.fail('Invalid submissions must not trigger email')
+  });
+
+  const response = await fetch(`http://127.0.0.1:${server.address().port}/api/contact`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(validSubmission({ email: 'not-an-email' }))
+  });
+
+  assert.equal(response.status, 400);
+  assert.equal(saveCalled, false);
+
+  const invalidPhone = await fetch(`http://127.0.0.1:${server.address().port}/api/contact`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(validSubmission({ phone: '+44 7700 900123' }))
+  });
+  assert.equal(invalidPhone.status, 400);
+  assert.match((await invalidPhone.json()).error, /international mobile number/);
+  assert.equal(saveCalled, false);
+
+  const missingPhone = await fetch(`http://127.0.0.1:${server.address().port}/api/contact`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(validSubmission({ phone: undefined }))
+  });
+  assert.equal(missingPhone.status, 400);
+  assert.equal(saveCalled, false);
+
+  const recipientOverride = await fetch(`http://127.0.0.1:${server.address().port}/api/contact`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(validSubmission({ recipient: 'attacker@example.com' }))
+  });
+  assert.equal(recipientOverride.status, 400);
+  assert.equal(saveCalled, false);
+});
+
+test('builds an authenticated WhatsApp status draft from the saved inquiry and settings template', async (context) => {
+  const server = await createServer(context, {
+    Contact: {
+      findById: (id) => ({
+        lean: async () => id === 'saved-contact'
+          ? {
+            _id: id,
+            name: 'Test visitor',
+            phone: '+1 (202) 555-0123',
+            email: 'visitor@example.test',
+            source: 'photo',
+            subject: 'Portrait session',
+            projectType: 'Portrait',
+            message: 'Private inquiry message',
+            status: 'contacted'
+          }
+          : null
+      })
+    },
+    SiteSettings: {
+      findOne: () => ({
+        lean: async () => ({
+          contact: {
+            whatsappStatusMessageTemplate: 'Hello {name}, the {source} inquiry “{subject}” is {status}.'
+          }
+        })
+      })
+    }
+  });
+
+  const response = await fetch(`http://127.0.0.1:${server.address().port}/api/contact/saved-contact/whatsapp-status-draft`);
+  const body = await response.json();
+
+  assert.equal(response.status, 200);
+  const draft = new URL(body.whatsappDraftUrl);
+  assert.equal(draft.origin, 'https://wa.me');
+  assert.equal(draft.pathname, '/12025550123');
+  assert.equal(draft.searchParams.get('text'), 'Hello Test visitor, the Photography inquiry “Portrait session” is Contacted.');
+  assert.doesNotMatch(draft.searchParams.get('text'), /visitor@example\.test|Private inquiry message/);
+});
+
+test('accepts professional inquiry statuses and rejects statuses outside the configured workflow', async (context) => {
+  const contact = {
+    _id: 'saved-contact',
+    phone: '+12025550123',
+    whatsappPhoneValid: true,
+    status: 'new',
+    toObject() { return { ...this }; }
+  };
+  const server = await createServer(context, {
+    Contact: {
+      findByIdAndUpdate: async (_id, update) => {
+        contact.status = update.$set.status;
+        return contact;
+      }
+    }
+  });
+
+  for (const status of ['in_review', 'contacted', 'awaiting_response', 'confirmed', 'rejected', 'completed']) {
+    const response = await fetch(`http://127.0.0.1:${server.address().port}/api/contact/saved-contact`, {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ status })
+    });
+    assert.equal(response.status, 200);
+    assert.equal((await response.json()).contact.status, status);
+  }
+
+  const unsupported = await fetch(`http://127.0.0.1:${server.address().port}/api/contact/saved-contact`, {
+    method: 'PATCH',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ status: 'archived' })
+  });
+  assert.equal(unsupported.status, 400);
+});
+
+test('rejects WhatsApp status drafts for inquiries without a valid saved mobile number', async (context) => {
+  const server = await createServer(context, {
+    Contact: {
+      findById: () => ({ lean: async () => ({ phone: '' }) })
+    },
+    SiteSettings: {
+      findOne: () => ({ lean: async () => ({ contact: {} }) })
+    }
+  });
+
+  const response = await fetch(`http://127.0.0.1:${server.address().port}/api/contact/contact-without-phone/whatsapp-status-draft`);
+  const body = await response.json();
+
+  assert.equal(response.status, 422);
+  assert.match(body.error, /valid mobile number/);
+});
+
+test('requires explicit confirmation before deleting all contact inquiries', async (context) => {
+  let deleteCalls = 0;
+  const server = await createServer(context, {
+    Contact: {
+      deleteMany: async (filter) => {
+        deleteCalls += 1;
+        assert.deepEqual(filter, {});
+        return { deletedCount: 17 };
+      }
+    }
+  });
+
+  const unconfirmed = await fetch(`http://127.0.0.1:${server.address().port}/api/contact`, {
+    method: 'DELETE',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ confirmation: 'delete all' })
+  });
+  assert.equal(unconfirmed.status, 400);
+  assert.equal(deleteCalls, 0);
+
+  const confirmed = await fetch(`http://127.0.0.1:${server.address().port}/api/contact`, {
+    method: 'DELETE',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ confirmation: 'DELETE ALL' })
+  });
+  assert.equal(confirmed.status, 200);
+  assert.deepEqual(await confirmed.json(), { deleted: 17 });
+  assert.equal(deleteCalls, 1);
 });

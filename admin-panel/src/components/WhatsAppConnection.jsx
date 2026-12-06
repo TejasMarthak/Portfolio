@@ -60,8 +60,8 @@ export default function WhatsAppConnection() {
     <section className="panel whatsapp-panel" aria-labelledby="whatsapp-heading">
       <div className="panel-title">
         <div>
-          <h2 id="whatsapp-heading">WhatsApp notifications</h2>
-          <p>Link your WhatsApp account to receive new contact-form inquiries. The API keeps the connection alive when you close this CMS.</p>
+          <h2 id="whatsapp-heading">Optional WhatsApp account link</h2>
+          <p>This linked-device connection is only for administrator-triggered test messages. Contact forms use the public WhatsApp number and draft template in Contact information; visitors review and send the draft themselves.</p>
         </div>
         <span className={`whatsapp-status ${linked ? 'whatsapp-status-connected' : ''}`} role="status">
           <i />{linked ? 'Connected' : whatsapp?.status === 'reconnecting' ? 'Reconnecting' : pairing ? 'Waiting for link' : 'Not connected'}
@@ -77,10 +77,10 @@ export default function WhatsAppConnection() {
           <div className="whatsapp-linked">
             <div className="whatsapp-linked-copy">
               <span className="whatsapp-icon"><Link2 size={18} /></span>
-              <div><strong>{whatsapp.phoneNumber || 'WhatsApp account linked'}</strong><small>Notifications are sent by the API to this linked account.</small></div>
+              <div><strong>{whatsapp.phoneNumber || 'WhatsApp account linked'}</strong><small>Administrator-triggered test messages are sent to this linked account.</small></div>
             </div>
             <div className="whatsapp-linked-actions">
-              <button type="button" className="button button-muted" onClick={() => sendTest.mutate()} disabled={busy}><Send size={14} />{sendTest.isPending ? 'Sending test…' : 'Send test notification'}</button>
+              <button type="button" className="button button-muted" onClick={() => sendTest.mutate()} disabled={busy}><Send size={14} />{sendTest.isPending ? 'Sending test…' : 'Send admin test message'}</button>
               <button type="button" className="button button-danger" onClick={() => disconnect.mutate()} disabled={busy}><Unplug size={15} />{disconnect.isPending ? 'Disconnecting…' : 'Disconnect'}</button>
             </div>
           </div>
@@ -122,7 +122,7 @@ export default function WhatsAppConnection() {
 
         {whatsapp?.status === 'reconnecting' && <p className="whatsapp-message">The API is reconnecting to the linked account. It will keep retrying while the API service is running.</p>}
         {whatsapp?.connectionError && <p className="whatsapp-error" role="alert">{whatsapp.connectionError}</p>}
-        <p className="whatsapp-footnote">Linking is optional. Contact requests are still saved if WhatsApp is unavailable. The WhatsApp service runs on the API, not in this browser; it reconnects after an API restart using credentials stored in MongoDB.</p>
+        <p className="whatsapp-footnote">This connection is not required for contact forms. Pairing is handled by the API; a pairing error here only affects this separate admin test connection. Contact inquiries are still saved, and configured WhatsApp redirects open a draft that visitors must send themselves.</p>
       </div>
     </section>
   );
